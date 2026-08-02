@@ -4,31 +4,23 @@
 import path from 'path';
 import fs from 'fs';
 
-function pathnameToNativePathname(root, pathname) {
-  // pathname: [''], ['', <name>], ['', <name>, <name>], ...
-  // <name> !== ''
-  // <name> !== '.'
-  // <name> !== '..'
-  return path.join(root, ...pathname);
+function checkIsWritable(options) {
+  if (!options.writable) {
+    throw new Error('The file system is not writable.');
+  }
 }
 
-function checkIsDirectory(nativePathname) {
+function toNativePathname(pathnameSegments, options) {
+  return path.join(options.root, ...pathnameSegments);
+}
+
+function checkIsRegularFile(nativePathname) {
   const stat = fs.statSync(nativePathname, {throwIfNoEntry: false});
   if (stat === undefined) {
     throw new Error('The file does not exist.');
   }
-  if (!stat.isDirectory()) {
-    throw new Error('The file is not a directory.');
-  }
-}
-
-function checkIsNotDirectory(nativePathname) {
-  const stat = fs.statSync(nativePathname, {throwIfNoEntry: false});
-  if (stat === undefined) {
-    throw new Error('The file does not exist.');
-  }
-  if (stat.isDirectory()) {
-    throw new Error('The file is a directory.');
+  if (!stat.isFile()) {
+    throw new Error('The file is not a regular file.');
   }
 }
 
@@ -36,17 +28,15 @@ export function getCapabilities(options) {
   return {writable: options.writable};
 }
 
-export function getFileContents(pathname, options) {
-  const nativePathname = pathnameToNativePathname(options.root, pathname);
-  checkIsNotDirectory(nativePathname);
+export function getFileContents(pathnameSegments, options) {
+  const nativePathname = toNativePathname(pathnameSegments, options);
+  checkIsRegularFile(nativePathname);
   return fs.readFileSync(nativePathname);
 }
 
-export function putFileContents(pathname, contents, options) {
-  if (!options.writable) {
-    throw new Error('The file system is not writable.');
-  }
-  const nativePathname = pathnameToNativePathname(options.root, pathname);
-  checkIsNotDirectory(nativePathname);
+export function putFileContents(pathnameSegments, contents, options) {
+  checkIsWritable(options);
+  const nativePathname = toNativePathname(pathnameSegments, options);
+  checkIsRegularFile(nativePathname);
   fs.writeFileSync(nativePathname, contents);
 }

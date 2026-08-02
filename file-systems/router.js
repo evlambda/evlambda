@@ -2,126 +2,76 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 import express from 'express';
+import fs from 'fs';
+import { Buffer } from 'buffer';
 
 class ClientError extends Error {}
 
-function isString(value) {
-  return typeof value === 'string';
+function invalidPathname() {
+  throw new Error('Invalid pathname.');
 }
 
-function invalidStringParameter() {
-  throw new Error('Invalid string parameter.');
-}
-
-function validateStringParameter(value) {
-  if (!isString(value)) {
-    invalidStringParameter();
+function getPathnameSegments(req) {
+  const pathname = req.query.pathname;
+  if (typeof pathname !== 'string') {
+    invalidPathname();
   }
-  return value;
-}
-
-function invalidNonNegativeIntegerParameter() {
-  throw new Error('Invalid non-negative integer parameter.');
-}
-
-function validateNonNegativeIntegerParameter(value) {
-  if (!isString(value) || !/^(0|[1-9][0-9]*)$/.test(value)) {
-    invalidNonNegativeIntegerParameter();
+  const pathnameSegments = pathname.split('/');
+  if (pathnameSegments.length === 1) {
+    invalidPathname();
   }
-  return Number.parseInt(value);
-}
-
-function invalidBooleanParameter() {
-  throw new Error('Invalid boolean parameter.');
-}
-
-function validateBooleanParameter(value) {
-  if (!isString(value)) {
-    invalidBooleanParameter();
+  if (pathnameSegments[0] !== '') {
+    invalidPathname();
   }
-  switch (value) {
-    case 'true':
-      return true;
-    case 'false':
-      return false;
-    default:
-      invalidBooleanParameter();
-  }
-}
-
-function isValidName(name) {
-  return !name.includes('\x00') &&
-         !name.includes('/') &&
-         name !== '' &&
-         name !== '.' &&
-         name !== '..';
-}
-
-function invalidNameParameter() {
-  throw new Error('Invalid name parameter.');
-}
-
-function validateNameParameter(name) {
-  if (!isString(name) || !isValidName(name)) {
-    invalidNameParameter();
-  }
-  return name;
-}
-
-function invalidNamesParameter() {
-  throw new Error('Invalid names parameter.');
-}
-
-function validateNamesParameter(names) {
-  if (!Array.isArray(names)) {
-    invalidNamesParameter();
-  }
-  if (names.length === 0) {
-    invalidNamesParameter();
-  }
-  for (const name of names) {
-    if (!isString(name) || !isValidName(name)) {
-      invalidNamesParameter();
+  for (let i = 1; i < pathnameSegments.length; i++) {
+    if (pathnameSegments[i] === '..') {
+      invalidPathname();
     }
   }
-  if (new Set(names).size !== names.length) {
-    invalidNamesParameter();
-  }
-  names.sort();
-  return names;
+  return pathnameSegments.slice(1);
 }
 
-function invalidPathnameParameter() {
-  throw new Error('Invalid pathname parameter.');
+function invalidContents() {
+  throw new Error('Invalid contents.');
 }
 
-function validatePathnameParameter(pathname) {
-  if (!isString(pathname)) {
-    invalidPathnameParameter();
+function getContents(req) {
+  const contents = req.body;
+  if (!Buffer.isBuffer(contents)) {
+    invalidContents();
   }
-  const names = pathname.split('/');
-  if (names[0] !== '') {
-    invalidPathnameParameter();
-  }
-  for (let i = 1; i < names.length; i++) {
-    if (!isValidName(names[i])) {
-      invalidPathnameParameter();
-    }
-  }
-  return names;
+  return contents;
 }
 
 function makeRouter(fileSystem, options) {
+  let root = null;
+  try {
+    root = fs.realpathSync.native(options.root);
+  } catch (exception) {
+    if (exception.code = 'ENOENT') {
+      throw new Error('The root does not exist.');
+    } else {
+      throw exception;
+    }
+  }
+  const stat = fs.statSync(root);
+  if (!stat.isDirectory()) {
+    throw new Error('The root is not a directory.');
+  }
+  options.root = root;
   options.ClientError = ClientError;
   const router = express.Router();
   router.get('/get-capabilities', (req, res) => {
     res.json(fileSystem.getCapabilities(options));
   });
   router.get('/get-file-contents', (req, res) => {
-    res.send(fileSystem.getFileContents(validatePathnameParameter(req.query.pathname), options));
+    const pathnameSegments = getPathnameSegments(req);
+    res.send(fileSystem.getFileContents(pathnameSegments, options));
   });
-  router.put('/put-file-contents', express.raw({limit: '250kb'}), (req, res) => {
-    fileSystem.putFileContents(validatePathnameParameter(req.query.pathname), req.body, options);
+  router.put('/put-file-contents', express.raw({limit: '1mb'}), (req, res) => {
+    const pathnameSegments = getPathnameSegments(req);
+    const contents = getContents(req);
+    fileSystem.putFileContents(pathnameSegments, contents, options);
     res.end();
   });
   router.use((err, req, res, next) => {
