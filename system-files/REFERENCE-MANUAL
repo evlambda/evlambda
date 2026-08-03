@@ -6,8 +6,8 @@
     <meta charset="utf-8">
     <title>Reference Manual</title>
     <link rel="stylesheet" href="___cssURL___"/>
-    <script src="___jsURL___"></script>
     <script>const windowId = ___windowId___;</script>
+    <script src="___jsURL___"></script>
   </head>
   <body>
     <div class="preamble">

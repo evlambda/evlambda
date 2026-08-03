@@ -16,8 +16,8 @@
       <head>
         <meta charset="utf-8"/>
         <link rel="stylesheet" href="{$cssURL}"/>
-        <script src="{$jsURL}"></script>
         <script>const windowId = <xsl:value-of select="$windowId"/>;</script>
+        <script src="{$jsURL}"></script>
       </head>
       <body>
         <h1><xsl:apply-templates select="title"/></h1>
