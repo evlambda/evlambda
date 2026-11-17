@@ -1,0 +1,16 @@
+// SPDX-FileCopyrightText: Copyright (c) 2024-2026 Raphaël Van Dyck
+// SPDX-License-Identifier: BSD-3-Clause
+
+@top TopLevel {
+  Banner Prompt startCode (Code endCode Data Prompt startCode)* Code
+}
+
+@tokens {
+  Prompt { '> ' }
+  startCode { '\u{E0001}\u{E0065}\u{E0076}\u{E006C}' }
+  endCode { '\u{E0001}\u{E007F}' }
+}
+
+@external tokens listenerBannerOrData from './tokens.js' { Banner }
+@external tokens listenerCode from './tokens.js' { Code }
+@external tokens listenerBannerOrData from './tokens.js' { Data }

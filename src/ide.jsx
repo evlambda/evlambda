@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (c) 2024-2026 Raphaël Van Dyck
 // SPDX-License-Identifier: BSD-3-Clause
 
-import React from 'react';
-
 import {
-  useState,
-  useRef,
   useEffect,
-  useLayoutEffect
+  useMemo,
+  useReducer,
+  useRef,
+  useState
 } from 'react';
 
 import {
@@ -15,647 +14,454 @@ import {
 } from 'react-dom/client';
 
 import {
-  UAParser
-} from 'ua-parser-js';
-
-import JSZip from 'jszip';
+  useHotkeys,
+  getHotkeyManager,
+  areHotkeysEqual
+} from '@tanstack/react-hotkeys';
 
 import {
-  TextButton,
-  FilledButton,
-  MenubarRoot,
-  MenubarMenu,
-  MenubarItem,
-  MenubarDialog,
-  MenubarRadioGroup,
-  MenubarRadioItem,
-  MenubarRightSlot,
-  MenubarSeparator,
-  InfobarRoot,
-  InfobarItem,
-  TilingWindow,
-  FillingWindow,
-  WindowToolbar,
-  WindowContentsArea,
-  WindowStatusbar,
-  ToolbarRoot,
-  ToolbarButton,
-  ContentsAreaRoot,
-  StatusbarRoot,
+  createTheme,
+  ThemeProvider,
+  GlobalStyles,
+  getContrastRatio
+} from '@mui/system';
+
+import {
+  color as oneDarkColors
+} from '@codemirror/theme-one-dark';
+
+import {
+  default as Box
+} from '@mui/system/Box';
+
+import {
+  Menubar,
+  Menu,
+  MenuItem,
+  MenuActionItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuLinkItem,
+  MenuSeparator,
+  Dialog,
+  DialogTitle,
+  DialogDescription,
   DialogButtons,
   DialogButton,
-  DialogDefaultButton,
-  Blank,
-  IFrame
+  Infobar,
+  InfobarItem,
+  Statusbar,
+  HTMLViewer
 } from './components.jsx';
 
 import {
-  CodeMirror,
-  Minibuffer,
-  createBufferTransaction,
-  transactionDebugInfo,
-  clearListener
+  TextEditor,
+  Minibuffer
 } from './codemirror.jsx';
 
 import {
-  css
-} from '@codemirror/lang-css';
+  createInitialState,
+  actions,
+  reducer
+} from './state.js';
 
 import {
-  evlambda,
-  findForm
-} from './lang-evlambda.js';
-
-import {
-  html
-} from '@codemirror/lang-html';
-
-import {
-  javascript
-} from '@codemirror/lang-javascript';
-
-import {
-  xml
-} from '@codemirror/lang-xml';
-
-import {
-  unifiedPathnamePathname,
-  getFileSystemCapabilities,
-  getFileContents,
-  putFileContents
-} from './ufs.js';
-
-import {
-  evaluatorNames,
-  createEvaluator,
-  evaluateFirstForm,
-  evaluateAllForms,
-  convertEVLToHTML,
-  formatForMinibuffer,
-  abortEvaluation
+  evaluators
 } from './evaluator.js';
 
 import {
-  copyInstance
+  copyInstance,
+  htmlEscape,
+  getLocalStorage
 } from './utilities.js';
 
-/*********************/
-/* Browser Detection */
-/*********************/
+/************/
+/* Palettes */
+/************/
 
-const {os} = UAParser();
+const lightPalette = {
+  background: 'hsl(0, 0%, 100%)',
+  onBackground: 'hsl(0, 0%, 0%)',
+  barBackground: 'hsl(0, 0%, 95%)',
+  onBarBackground: 'hsl(0, 0%, 0%)',
+  lowEmphasis: 'hsl(0, 0%, 90%)',
+  onLowEmphasis: 'hsl(0, 0%, 0%)',
+  mediumEmphasis: 'hsl(0, 0%, 85%)',
+  onMediumEmphasis: 'hsl(0, 0%, 0%)',
+  highEmphasis: 'hsl(0, 0%, 80%)',
+  onHighEmphasis: 'hsl(0, 0%, 0%)',
+  disabled: 'rgba(0, 0, 0, 0.38)',
+  border: 'hsl(0, 0%, 0%)',
+  divider:  'hsl(0, 0%, 0%)',
+  scrim: 'rgba(0, 0, 0, 0.2)',
+  focus: 'blue'
+};
 
-/**********/
-/* Buffer */
-/**********/
+// https://github.com/codemirror/theme-one-dark/blob/main/src/one-dark.ts
+const darkPalette = {
+  background: 'hsl(220, 13%, 18%)', // oneDarkColors.background = #282C34 = hsl(220, 13%, 18%)
+  onBackground: 'hsl(219, 14%, 71%)', // oneDarkColors.ivory = #ABB2BF = hsl(219, 14%, 71%)
+  barBackground: 'hsl(220, 13%, 25%)',
+  onBarBackground: 'hsl(219, 14%, 67%)',
+  lowEmphasis: 'hsl(220, 13%, 30%)',
+  onLowEmphasis: 'hsl(219, 14%, 73%)',
+  mediumEmphasis: 'hsl(220, 13%, 35%)',
+  onMediumEmphasis: 'hsl(219, 14%, 80%)',
+  highEmphasis: 'hsl(220, 13%, 40%)',
+  onHighEmphasis: 'hsl(219, 14%, 88%)',
+  disabled: 'rgba(255, 255, 255, 0.38)',
+  border: 'hsl(219, 14%, 71%)',
+  divider: 'hsl(219, 14%, 71%)',
+  scrim: 'rgba(255, 255, 255, 0.2)',
+  focus: oneDarkColors.cursor
+};
 
-class Buffer {
-  static #id = 0;
-  constructor(contents, readOnlyAll, readOnlyEnd) {
-    this.id = Buffer.#id++;
-    this.transaction = createBufferTransaction(contents, readOnlyAll, readOnlyEnd);
-    this.lastSavedContents = this.transaction.state.doc;
-    this.modified = false;
+/******************/
+/* ActiveElements */
+/******************/
+
+function activeElements() {
+  const activeElements = {
+    main: document.activeElement
+  };
+  const frames = window.frames;
+  for (let i = 0; i < frames.length; i++) {
+    const frame = frames[i];
+    activeElements[frame.frameElement.id] = frame.document.activeElement;
   }
-  contentsArea(ide, window) {
-    const id = contentsAreaId(window.id);
-    switch (window.displayMode) {
-      case DISPLAY_RAW:
-        return <CodeMirror id={id}
-                           ide={ide}
-                           window={window}
-                           buffer={this}/>;
-      case DISPLAY_PENDING:
-        return <Blank id={id}/>;
-      case DISPLAY_HTML:
-        return <IFrame id={id}
-                       src={window.htmlURL}/>;
-    }
-  }
+  return activeElements;
 }
 
-function contentsAreaId(windowId) {
-  return 'contents_area_' + windowId;
-}
-
-export class FileBuffer extends Buffer {
-  constructor(unifiedPathname, contents) {
-    super(contents, undefined, undefined);
-    this.unifiedPathname = unifiedPathname;
-  }
-  static create(buffers, unifiedPathname, contents) {
-    let buffer = null;
-    if (/\/[A-Z-]+$/.test(unifiedPathname)) {
-      buffer = new AllCapsBuffer(unifiedPathname, contents);
-    } else {
-      const index = unifiedPathname.lastIndexOf('.');
-      if (index !== -1) {
-        const extension  = unifiedPathname.substring(index + 1);
-        switch (extension) {
-          case 'css':
-            buffer = new CSSBuffer(unifiedPathname, contents);
-            break;
-          case 'evl':
-            buffer = new EVLBuffer(unifiedPathname, contents);
-            break;
-          case 'js':
-            buffer = new JSBuffer(unifiedPathname, contents);
-            break;
-          case 'xslt':
-            buffer = new XSLTBuffer(unifiedPathname, contents);
-            break;
-        }
-      }
-    }
-    if (buffer === null) {
-      throw new Error('Unknown file type.');
-    }
-    buffers.set(buffer.id, buffer);
-    return buffer;
-  }
-  toolbar(ide, window) {
-    //return <FakeWindowToolbar ide={ide} window={window}/>;
-    return null;
-  }
-  bufferMenuEntry() {
-    return this.unifiedPathname + (this.modified ? '*' : '');
-  }
-  statusMessage() {
-    //return `${this.unifiedPathname + (this.modified ? '*' : '')} [${transactionDebugInfo(this.transaction)}]`;
-    return `${this.unifiedPathname + (this.modified ? '*' : '')}`;
-  }
-}
-
-class AllCapsBuffer extends FileBuffer {
-  language() {
-    return html();
-  }
-  toggleOnHTMLMode(ide, window) {
-    const css = findFileBuffer(ide.buffers, '/system/common.css').transaction.state.sliceDoc();
-    const cssBlob = new Blob([css], {type: 'text/css'});
-    const cssURL = URL.createObjectURL(cssBlob);
-    const js = findFileBuffer(ide.buffers, '/system/common.js').transaction.state.sliceDoc();
-    const jsBlob = new Blob([js], {type: 'text/javascript'});
-    const jsURL = URL.createObjectURL(jsBlob);
-    const state = this.transaction.state;
-    const text = state.sliceDoc();
-    let html = text;
-    html = html.replaceAll('___cssURL___', cssURL);
-    html = html.replaceAll('___jsURL___', jsURL);
-    html = html.replaceAll('___windowId___', window.id);
-    setTimeout(() => toggleHTMLModeCommand2(ide, window, html, cssURL, jsURL));
-  }
-}
-
-class CSSBuffer extends FileBuffer {
-  language() {
-    return css();
-  }
-}
-
-class EVLBuffer extends FileBuffer {
-  language() {
-    return evlambda();
-  }
-  toggleOnHTMLMode(ide, window) {
-    const xslt = findFileBuffer(ide.buffers, '/system/evl2html.xslt').transaction.state.sliceDoc();
-    const css = findFileBuffer(ide.buffers, '/system/common.css').transaction.state.sliceDoc();
-    const cssBlob = new Blob([css], {type: 'text/css'});
-    const cssURL = URL.createObjectURL(cssBlob);
-    const js = findFileBuffer(ide.buffers, '/system/common.js').transaction.state.sliceDoc();
-    const jsBlob = new Blob([js], {type: 'text/javascript'});
-    const jsURL = URL.createObjectURL(jsBlob);
-    const state = this.transaction.state;
-    const text = state.sliceDoc();
-    convertEVLToHTML(text, xslt, cssURL, jsURL, window.id, html  => toggleHTMLModeCommand2(ide, window, html, cssURL, jsURL));
-  }
-}
-
-class JSBuffer extends FileBuffer {
-  language() {
-    return javascript();
-  }
-}
-
-class XSLTBuffer extends FileBuffer {
-  language() {
-    return xml();
-  }
-}
-
-function findFileBuffer(buffers, unifiedPathname) {
-  for (const buffer of buffers.values()) {
-    if (buffer instanceof FileBuffer && buffer.unifiedPathname === unifiedPathname) {
-      return buffer;
-    }
-  }
-  return null;
-}
-
-function isFileBuffer(buffer) {
-  return buffer instanceof FileBuffer;
-}
-
-function isAllCapsBuffer(buffer) {
-  return buffer instanceof AllCapsBuffer;
-}
-
-function isCSSBuffer(buffer) {
-  return buffer instanceof CSSBuffer;
-}
-
-function isEVLBuffer(buffer) {
-  return buffer instanceof EVLBuffer;
-}
-
-function isJSBuffer(buffer) {
-  return buffer instanceof JSBuffer;
-}
-
-function isXSLTBuffer(buffer) {
-  return buffer instanceof XSLTBuffer;
-}
-
-export class ListenerBuffer extends Buffer {
-  constructor(name) {
-    let text = '';
-    text += '"Welcome aboard EVLambda."\n';
-    text += '"EVLambda is provided \'as is\' and without any warranties."\n';
-    text += '"See LICENSE and Terms of Service for details."\n';
-    text += '\n';
-    text += '> ';
-    super(text, undefined, text.length);
-    this.name = name;
-  }
-  static create(buffers, name) {
-    const buffer = new ListenerBuffer(name);
-    buffers.set(buffer.id, buffer);
-    return buffer;
-  }
-  toolbar(ide, window) {
-    //return <FakeWindowToolbar ide={ide} window={window}/>;
-    return null;
-  }
-  bufferMenuEntry() {
-    return this.name;
-  }
-  statusMessage() {
-    //return `${this.name} [${transactionDebugInfo(this.transaction)}]`;
-    return `${this.name}`;
-  }
-  language() {
-    return evlambda();
-  }
-}
-
-function findListenerBuffer(buffers, name) {
-  for (const buffer of buffers.values()) {
-    if (buffer instanceof ListenerBuffer && buffer.name === name) {
-      return buffer;
-    }
-  }
-  return null;
-}
-
-function isListenerBuffer(buffer) {
-  return buffer instanceof ListenerBuffer;
-}
-
-/**********/
-/* Window */
-/**********/
-
-const DISPLAY_RAW = 0;
-const DISPLAY_PENDING = 1;
-const DISPLAY_HTML = 2;
-
-function defaultDisplayMode(buffer) {
-  if (isAllCapsBuffer(buffer) || isEVLBuffer(buffer)) {
-    return DISPLAY_PENDING;
-  } else {
-    return DISPLAY_RAW;
-  }
-}
-
-class Window {
-  static #id = 0;
-  constructor(position) {
-    this.id = Window.#id++;
-    this.position = position;
-    this.anchors = new Map();
-  }
-  static create(windows, position, buffer) {
-    const window = new Window(position);
-    window.bufferId = buffer.id;
-    window.displayMode = defaultDisplayMode(buffer);
-    window.htmlURL = null;
-    window.cssURL = null;
-    window.jsURL = null;
-    windows.set(window.id, window);
-    return window;
-  }
-}
-
-function setWindowBuffer(ide, window, buffer) {
-  if (window.displayMode === DISPLAY_HTML) {
-    URL.revokeObjectURL(window.htmlURL);
-    URL.revokeObjectURL(window.cssURL);
-    URL.revokeObjectURL(window.jsURL);
-  }
-  const displayMode = defaultDisplayMode(buffer);
-  const newWindows = new Map(ide.windows);
-  newWindows.set(window.id, copyInstance(window, {
-    bufferId: buffer.id,
-    displayMode: displayMode,
-    htmlURL: null,
-    cssURL: null,
-    jsURL: null
-  }));
-  ide.setWindows(newWindows);
-  if (displayMode === DISPLAY_PENDING) {
-    buffer.toggleOnHTMLMode(ide, window);
-  }
-}
+//document.activeElements = activeElements;
 
 /*******/
 /* IDE */
 /*******/
 
-function IDE({initialBuffers, initialWindows}) {
-  const [windowSize, setWindowSize] = useState(0);
-  const [keymap, setKeymap] = useState(rootKeymap);
-  const [buffers, setBuffers] = useState(initialBuffers);
-  const [windows, setWindows] = useState(initialWindows);
-  const [menubarOpenMenu, setMenubarOpenMenu] = useState(null);
-  const [selectedWindowId, setSelectedWindowId] = useState(0);
-  const [maximizedWindowId, setMaximizedWindowId] = useState(null);
-  const [selectedEvaluator, setSelectedEvaluator] = useState('trampolinepp');
-  const [minibufferMessage, setMinibufferMessage] = useState('');
-  const ide = {
-    windowSize, setWindowSize,
-    keymap, setKeymap,
-    buffers, setBuffers,
-    windows, setWindows,
-    menubarOpenMenu, setMenubarOpenMenu,
-    selectedWindowId, setSelectedWindowId,
-    maximizedWindowId, setMaximizedWindowId,
-    selectedEvaluator, setSelectedEvaluator,
-    minibufferMessage, setMinibufferMessage
-  };
-  useEffect(() => {
-    startEvaluator(ide, selectedEvaluator);
-    Array.from(ide.windows.values()).map(window => {
-      if (window.displayMode === DISPLAY_PENDING) {
-        const buffer = ide.buffers.get(window.bufferId);
-        buffer.toggleOnHTMLMode(ide, window);
-      }
-    });
-    focusSelectedWindow(ide, true);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const handler = event => handleResize(ide, event);
-    window.addEventListener('resize', handler);
-    return () => window.removeEventListener('resize', handler);
-  });
-  useEffect(() => {
-    const handler = event => handleKeyDown(ide, event);
-    window.addEventListener('keydown', handler, {capture: true});
-    return () => window.removeEventListener('keydown', handler, {capture: true});
-  });
-  useEffect(() => {
-    const handler = event => handleIframeFocus(ide, event);
-    window.addEventListener('iframeFocus', handler);
-    return () => window.removeEventListener('iframeFocus', handler);
-  });
-  useEffect(() => {
-    const handler = event => handleIframeKeyDown(ide, event);
-    window.addEventListener('iframeKeyDown', handler);
-    return () => window.removeEventListener('iframeKeyDown', handler);
-  });
+const lineHeight = 1.4;
+const minibufferMaxLines = 3;
+
+function IDE({initialLightPalette, initialDarkPalette, initialState}) {
+  //console.log(`${Date.now()} IDE`);
+  const [lightPalette, setLightPalette] = useState(initialLightPalette);
+  const lightTheme = useMemo(() => createTheme({palette: lightPalette}), [lightPalette]);
+  const [darkPalette, setDarkPalette] = useState(initialDarkPalette);
+  const darkTheme = useMemo(() => createTheme({palette: darkPalette}), [darkPalette]);
+  const [state, dispatch] = useReducer(reducer, initialState);
+  useShortcuts(state, dispatch);
+  useIframeKeydown();
+  useSelectWindow(dispatch);
+  useBeforeUnload();
+  useFocusedWindowId(state);
+  useNeedTrimming(state, dispatch);
+  useSettings(state);
   return (
-    <div id="wrapper">
-      <header>
-        <Menubar ide={ide}/>
-        <Infobar ide={ide}/>
-      </header>
-      <Section ide={ide}/>
-      <footer>
-        <MinibufferWindow ide={ide}/>
-      </footer>
-    </div>
+    <ThemeProvider theme={state.colorScheme === 'light' ? lightTheme : darkTheme}>
+      <GlobalStyles
+        styles={theme => ({
+          body: {
+            scrollbarColor: `${theme.palette.highEmphasis} ${theme.palette.barBackground}`,
+            fontFamily: 'Arial, sans-serif',
+            fontSize: `${state.fontSize}`,
+            lineHeight: lineHeight,
+            margin: 0,
+            padding: 0
+          },
+          '*': {
+            userSelect: 'none'
+          },
+          button: {
+            all: 'unset'
+          },
+          ':focus': {
+            outline: `2px solid ${theme.palette.focus}`
+          },
+          '.cm-scroller:focus': {
+            outline: 'none'
+          },
+          '.cm-editor.cm-focused': {
+            outline: `1px dotted ${theme.palette.onBackground}`
+          },
+          '.cm-editor': {
+            height: '100%'
+          },
+          '#minibuffer .cm-editor': {
+            maxHeight: `${minibufferMaxLines * Math.ceil(parseInt(state.fontSize) * lineHeight) + 2 * 4}px`
+          },
+          '.cm-panels': {
+            zIndex: '0 !important'
+          }
+        })}
+      />
+      <Box
+        sx={{
+          width: '100vw',
+          height: '100vh',
+          display: 'flex',
+          flexDirection: 'row'
+        }}
+      >
+        <Box
+          sx={{
+            flex: '1 0 auto',
+            display: 'flex',
+            flexDirection: 'column'
+          }}
+        >
+          <TopArea state={state} dispatch={dispatch}/>
+          <MainArea state={state} dispatch={dispatch}/>
+          <BottomArea state={state}/>
+        </Box>
+        <PaletteBuilder lightPalette={lightPalette} setLightPalette={setLightPalette} darkPalette={darkPalette} setDarkPalette={setDarkPalette} colorScheme={state.colorScheme}/>
+      </Box>
+    </ThemeProvider>
   );
 }
 
-function selectedWindowAndBuffer(ide) {
-  const selectedWindow = ide.windows.get(ide.selectedWindowId);
-  const selectedBuffer = ide.buffers.get(selectedWindow.bufferId);
-  return {
-    selectedWindow: selectedWindow,
-    selectedBuffer: selectedBuffer,
-    isFileBuffer: isFileBuffer(selectedBuffer),
-    isAllCapsBuffer: isAllCapsBuffer(selectedBuffer),
-    isCSSBuffer: isCSSBuffer(selectedBuffer),
-    isEVLBuffer: isEVLBuffer(selectedBuffer),
-    isJSBuffer: isJSBuffer(selectedBuffer),
-    isXSLTBuffer: isXSLTBuffer(selectedBuffer),
-    isListenerBuffer: isListenerBuffer(selectedBuffer)
-  };
+function useShortcuts(state, dispatch) {
+  const hotkeys = [];
+  for (const {init, exec, shortcut} of Object.values(actions)) {
+    if (shortcut) {
+      const action = init(state);
+      hotkeys.push({
+        hotkey: shortcut,
+        callback: () => exec(dispatch, action),
+        options: {enabled: action !== null, preventDefault: 'always'}
+      });
+    }
+  }
+  useHotkeys(hotkeys);
 }
 
-function closeMenubar (ide) {
-  ide.setMenubarOpenMenu(null);
+function useIframeKeydown() {
+  useEffect(() => {
+    function handleIframeKeydown(event) {
+      const iframeEvent = event.detail;
+      const key = iframeEvent.key;
+      const ctrl = iframeEvent.ctrlKey;
+      const shift = iframeEvent.shiftKey;
+      const alt = iframeEvent.altKey;
+      const meta = iframeEvent.metaKey;
+      const hotkey = {key, ctrl, shift, alt, meta};
+      const hotkeyManager = getHotkeyManager();
+      for (const [id, registration] of hotkeyManager.registrations.state) {
+        if (areHotkeysEqual(registration.hotkey, hotkey)) {
+          if (registration.options.enabled) {
+            registration.callback();
+          }
+          break;
+        }
+      }
+    }
+    window.addEventListener('iframeKeydown', handleIframeKeydown);
+    return () => window.removeEventListener('iframeKeydown', handleIframeKeydown);
+  }, []);
 }
 
-function focusSelectedWindow(ide, delayed = false) {
-  function focusElement() {
-    const element = document.getElementById(contentsAreaId(ide.selectedWindowId));
-    if (element !== null) {
+function useSelectWindow(dispatch) {
+  useEffect(() => {
+    function handleSelectWindow(event) {
+      dispatch({type: 'selectWindow', windowId: event.detail.windowId, focus: event.detail.focus});
+    }
+    window.addEventListener('selectWindow', handleSelectWindow);
+    return () => window.removeEventListener('selectWindow', handleSelectWindow);
+  }, [dispatch]);
+}
+
+function useBeforeUnload() {
+  useEffect(() => {
+    function handleBeforeUnload(event) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, []);
+}
+
+function useFocusedWindowId(state) {
+  const focusedWindowId = state.focusedWindowId;
+  useEffect(() => {
+    const element = document.getElementById('window' + focusedWindowId[0]);
+    if (element) {
       element.focus();
     }
-  };
-  if (delayed) {
-    setTimeout(() => focusElement(), 50);
-  } else {
-    focusElement();
-  }
+  }, [focusedWindowId]);
 }
 
-/*******************/
-/* Events Handlers */
-/*******************/
-
-function handleBeforeUnload(event) {
-  event.preventDefault();
-  return (event.returnValue = '');
+function useNeedTrimming(state, dispatch) {
+  const needTrimming = state.needTrimming;
+  useEffect(() => {
+    dispatch({type: 'trimBufferTransactions'});
+  }, [dispatch, needTrimming]);
 }
 
-window.addEventListener('beforeunload', handleBeforeUnload);
-
-function handleResize(ide, event) {
-  ide.setWindowSize(n => n + 1);
-}
-
-const rootKeymap = new Map();
-
-function bindKeySeq(keySeq, command) {
-  const keySeqArray = keySeq.split(' ');
-  const keySeqLength = keySeqArray.length;
-  let keymap = rootKeymap;
-  for (let i = 0; i < keySeqLength; i++) {
-    let keyEventString = keySeqArray[i];
-    let keyEvent = 0;
-    while (true) {
-      if (keyEventString.startsWith('Alt-')) {
-        keyEventString = keyEventString.substring(4);
-        keyEvent = keyEvent + 1;
-      } else if (keyEventString.startsWith('Ctrl-')) {
-        keyEventString = keyEventString.substring(5);
-        keyEvent = keyEvent + 2;
-      } else if (keyEventString.startsWith('Meta-')) {
-        keyEventString = keyEventString.substring(5);
-        keyEvent = keyEvent + 4;
-      } else if (keyEventString.startsWith('Shift-')) {
-        keyEventString = keyEventString.substring(6);
-        keyEvent = keyEvent + 8;
-      } else {
-        keyEvent = keyEvent + keyEventString.charCodeAt(0) * 16;
-        break;
+function useSettings(state) {
+  const colorScheme = state.colorScheme;
+  const fontSize = state.fontSize;
+  useEffect(() => {
+    const storage = getLocalStorage();
+    if (storage) {
+      const settings = {colorScheme, fontSize};
+      try {
+        storage.setItem('org.evlambda.ide.settings', JSON.stringify(settings));
+      } catch(error) {
+        // QuotaExceededError
       }
     }
-    if (i === keySeqLength - 1) {
-      keymap.set(keyEvent, command);
-    } else {
-      if (keymap.has(keyEvent)) {
-        const prefixKeymap = keymap.get(keyEvent);
-        keymap = prefixKeymap;
-      } else {
-        const prefixKeymap = new Map();
-        keymap.set(keyEvent, prefixKeymap);
-        keymap = prefixKeymap;
-      }
-    }
-  }
+  }, [colorScheme, fontSize]);
 }
 
-const saveBufferKeySeq = os.name === 'Mac OS' ? 'Meta-s' : 'Ctrl-s';
-bindKeySeq(saveBufferKeySeq, ide => {
-  const {selectedBuffer, isFileBuffer} = selectedWindowAndBuffer(ide);
-  if (fileSystemIsWritable && isFileBuffer) {
-    saveBufferCommand(ide, selectedBuffer);
-  }
-});
+/******************/
+/* PaletteBuilder */
+/******************/
 
-const toggleHTMLModeKeySeq = os.name === 'Mac OS' ? 'Ctrl-Meta-h' : 'Ctrl-Alt-h';
-bindKeySeq(toggleHTMLModeKeySeq, ide => {
-  const {selectedWindow, selectedBuffer, isAllCapsBuffer, isEVLBuffer} = selectedWindowAndBuffer(ide);
-  if (isAllCapsBuffer || isEVLBuffer) {
-    toggleHTMLModeCommand(ide, selectedWindow, selectedBuffer)
-  }
-});
-
-const evaluateFormKeySeq = os.name === 'Mac OS' ? 'Ctrl-Meta-e' : 'Ctrl-Alt-e';
-bindKeySeq(evaluateFormKeySeq, ide => {
-  const {selectedWindow, isEVLBuffer} = selectedWindowAndBuffer(ide);
-  if (isEVLBuffer) {
-    evaluateFormCommand(ide, selectedWindow);
-  }
-});
-
-const loadBufferKeySeq = os.name === 'Mac OS' ? 'Ctrl-Meta-l' : 'Ctrl-Alt-l';
-bindKeySeq(loadBufferKeySeq, ide => {
-  const {selectedBuffer, isEVLBuffer} = selectedWindowAndBuffer(ide);
-  if (isEVLBuffer) {
-    loadBufferCommand(ide, selectedBuffer);
-  }
-});
-
-const selectOtherWindowKeySeq = os.name === 'Mac OS' ? 'Ctrl-Meta-o' : 'Ctrl-Alt-o';
-bindKeySeq(selectOtherWindowKeySeq, ide => {
-  const selectedWindow = ide.windows.get(ide.selectedWindowId);
-  if (ide.maximizedWindowId === null) {
-    selectOtherWindowCommand(ide, selectedWindow);
-  }
-});
-
-const toggleMaximizedStateKeySeq = os.name === 'Mac OS' ? 'Ctrl-Meta-m' : 'Ctrl-Alt-m';
-bindKeySeq(toggleMaximizedStateKeySeq, ide => {
-  const selectedWindow = ide.windows.get(ide.selectedWindowId);
-  toggleMaximizedStateCommand(ide, selectedWindow);
-});
-
-function handleKeyDown(ide, event) {
-  if (sharedHandleKeyDown(ide, event.key, event.altKey, event.ctrlKey, event.metaKey, event.shiftKey)) {
-    event.stopPropagation();
-    event.preventDefault();
-  }
-}
-
-function sharedHandleKeyDown(ide, key, altKey, ctrlKey, metaKey, shiftKey) {
-  const keymap = ide.keymap;
-  let keyEvent = null;
-  if (key.length === 1) {
-    keyEvent = 0;
-    if (altKey) {
-      keyEvent = keyEvent + 1;
-    }
-    if (ctrlKey) {
-      keyEvent = keyEvent + 2;
-    }
-    if (metaKey) {
-      keyEvent = keyEvent + 4;
-    }
-    if (shiftKey) {
-      keyEvent = keyEvent + 8;
-    }
-    keyEvent = keyEvent + key.charCodeAt(0) * 16;
-  }
-  if (keyEvent !== null) {
-    const prefixKeymapOrCommand = keymap.get(keyEvent);
-    if (prefixKeymapOrCommand instanceof Map) {
-      ide.setKeymap(prefixKeymapOrCommand);
-      return true;
-    } else if (prefixKeymapOrCommand instanceof Function) {
-      ide.setKeymap(rootKeymap);
-      prefixKeymapOrCommand(ide);
-      return true;
-    } else if (keymap !== rootKeymap) {
-      ide.setKeymap(rootKeymap);
-      return true;
-    } else {
-      return false;
-    }
-  } else {
-    return false;
-  }
-}
-
-function handleIframeFocus(ide, event) {
-  const windowId = event.detail;
-  if (ide.windows.has(windowId)) {
-    ide.setSelectedWindowId(windowId);
-  }
-}
-
-function handleIframeKeyDown(ide, event) {
-  const iframeEvent = event.detail;
-  sharedHandleKeyDown(ide, iframeEvent.key, iframeEvent.altKey, iframeEvent.ctrlKey, iframeEvent.metaKey, iframeEvent.shiftKey);
-}
-
-/***********/
-/* Menubar */
-/***********/
-
-function Menubar({ide}) {
+function PaletteBuilder({lightPalette, setLightPalette, darkPalette, setDarkPalette, colorScheme}) {
+  return null;
+  const palette = colorScheme === 'light' ? lightPalette : darkPalette;
+  const setPalette = colorScheme === 'light' ? setLightPalette : setDarkPalette;
   return (
-    <MenubarRoot value={ide.menubarOpenMenu}
-                 onValueChange={ide.setMenubarOpenMenu}>
-      <FileMenu ide={ide}/>
-      <EditMenu ide={ide}/>
-      <EvalMenu ide={ide}/>
-      <ViewMenu ide={ide}/>
-      <BufferMenu ide={ide}/>
-      <HelpMenu ide={ide}/>
-    </MenubarRoot>
+    <Box
+      sx={{
+        flex: '0 0 auto',
+        backgroundColor: palette.lowEmphasis,
+        color: palette.onLowEmphasis
+      }}
+    >
+      <Box sx={{
+        padding: '5px',
+        display: 'grid',
+        gridTemplateColumns: 'auto auto auto auto',
+        alignItems: 'baseline'
+      }}
+      >
+        <ColorLightness color="background" palette={palette} setPalette={setPalette}/>
+        <ColorLightness color="onBackground" palette={palette} setPalette={setPalette}/>
+        <ColorLightness color="barBackground" palette={palette} setPalette={setPalette}/>
+        <ColorLightness color="onBarBackground" palette={palette} setPalette={setPalette}/>
+        <ColorLightness color="lowEmphasis" palette={palette} setPalette={setPalette}/>
+        <ColorLightness color="onLowEmphasis" palette={palette} setPalette={setPalette}/>
+        <ColorLightness color="mediumEmphasis" palette={palette} setPalette={setPalette}/>
+        <ColorLightness color="onMediumEmphasis" palette={palette} setPalette={setPalette}/>
+        <ColorLightness color="highEmphasis" palette={palette} setPalette={setPalette}/>
+        <ColorLightness color="onHighEmphasis" palette={palette} setPalette={setPalette}/>
+      </Box>
+      <Swatch color={palette.background} onColor={palette.onBackground}/>
+      <Swatch color={palette.barBackground} onColor={palette.onBarBackground}/>
+      <Swatch color={palette.lowEmphasis} onColor={palette.onLowEmphasis}/>
+      <Swatch color={palette.mediumEmphasis} onColor={palette.onMediumEmphasis}/>
+      <Swatch color={palette.highEmphasis} onColor={palette.onHighEmphasis}/>
+    </Box>
+  );
+}
+
+function parseHSL(hsl) {
+  const result = hsl.match(/^hsl\((\d+), (\d+)%, (\d+)%\)$/);
+  return {h: result[1], s: result[2], l: result[3]};
+}
+
+function formatHSL(h, s, l) {
+  return `hsl(${h}, ${s}%, ${l}%)`;
+}
+
+function ColorLightness({color, palette, setPalette}) {
+  const hsl = parseHSL(palette[color]);
+  function onChange(event) {
+    setPalette(copyInstance(palette, {
+      [color]: formatHSL(hsl.h, hsl.s, event.target.value)
+    }));
+  }
+  return (
+    <>
+      <label htmlFor={color + '.l'}>{color}:&nbsp;</label>
+      <Box component="input" type="number" id={color + '.h'} min="0" max="100" value={hsl.h} disabled={true} sx={{width: '50px'}}/>
+      <Box component="input" type="number" id={color + '.s'} min="0" max="100" value={hsl.s} disabled={true} sx={{width: '50px'}}/>
+      <Box component="input" type="number" id={color + '.l'} min="0" max="100" value={hsl.l} onChange={onChange} sx={{width: '50px'}}/>
+    </>
+  );
+}
+
+function Swatch({color, onColor}) {
+  return (
+    <Box sx={{padding: '5px', height: '50px', backgroundColor: color, color: onColor}}>
+      asdf asdf asdf {getContrastRatio(color, onColor)}
+    </Box>
+  );
+}
+
+/***********/
+/* TopArea */
+/***********/
+
+function TopArea({state, dispatch}) {
+  return (
+    <Box
+      sx={{
+        flex: '0 0 auto',
+        backgroundColor: 'barBackground',
+        display: 'flex',
+        flexDirection: 'row',
+        justifyContent: 'space-between'
+      }}
+    >
+      <IDEMenubar state={state} dispatch={dispatch}/>
+      <IDEInfobar state={state}/>
+    </Box>
+  );
+}
+
+/**************/
+/* IDEMenubar */
+/**************/
+
+function IDEMenubar({state, dispatch}) {
+  return (
+    <Box
+      sx={{
+        flex: '0 0 auto'
+      }}
+    >
+      <Menubar>
+        <FileMenu state={state} dispatch={dispatch}/>
+        <EditMenu state={state} dispatch={dispatch}/>
+        <EvalMenu state={state} dispatch={dispatch}/>
+        <ViewMenu state={state} dispatch={dispatch}/>
+        <BufferMenu state={state} dispatch={dispatch}/>
+        <HelpMenu state={state}/>
+      </Menubar>
+    </Box>
+  );
+}
+
+function RadioGroup({name, values, valueToLabel, selectedValue, setSelectedValue}) {
+  return (
+    <Box
+      component="ul"
+      sx={{
+        listStyleType: 'none',
+        margin: '1em 0',
+        padding: 0
+      }}
+    >
+      {values.map(value =>
+        <li key={value}>
+          <label>
+            <Box
+              component="input"
+              type="radio"
+              name={name}
+              value={value}
+              checked={value === selectedValue}
+              onChange={() => setSelectedValue(value)}
+              sx={{
+                marginRight: '10px'
+              }}
+            />
+            {valueToLabel(value)}
+          </label>
+        </li>
+      )}
+    </Box>
   );
 }
 
@@ -663,283 +469,293 @@ function Menubar({ide}) {
 /* FileMenu */
 /************/
 
-function FileMenu({ide}) {
-  const [revertBufferMenubarDialogOpen, setRevertBufferMenubarDialogOpen] = useState(false);
-  const {selectedBuffer, isFileBuffer} = selectedWindowAndBuffer(ide);
+function FileMenu({state, dispatch}) {
+  const revertBufferActionRef = useRef();
+  const [revertBufferDialogOpen, setRevertBufferDialogOpen] = useState(false);
   return (
-    <MenubarMenu trigger="File"
-                 hidden={revertBufferMenubarDialogOpen}>
-      <MenubarItem disabled={!fileSystemIsWritable || !isFileBuffer}
-                   onSelect={() => saveBufferCommand(ide, selectedBuffer)}>
-        Save Buffer
-        <MenubarRightSlot>{saveBufferKeySeq}</MenubarRightSlot>
-      </MenubarItem>
-      <MenubarDialog open={revertBufferMenubarDialogOpen}
-                     onOpenChange={setRevertBufferMenubarDialogOpen}
-                     disabled={!isFileBuffer}
-                     onClose={() => {closeMenubar(ide); focusSelectedWindow(ide);}}
-                     title="Revert Buffer...">
-        <p>
-          Revert '{selectedBuffer.unifiedPathname}'?
-        </p>
-        <DialogButtons>
-          <DialogDefaultButton onClick={() => {closeMenubar(ide); focusSelectedWindow(ide);}}>
-            Cancel
-          </DialogDefaultButton>
-          <DialogButton onClick={() => revertBufferCommand(ide, selectedBuffer)}>
-            Revert
-          </DialogButton>
-        </DialogButtons>
-      </MenubarDialog>
-    </MenubarMenu>
+    <>
+      <Menu state={state} trigger="File">
+        <MenuActionItem state={state}
+                        dispatch={dispatch}
+                        actionType={'saveBuffer'}>
+          Save Buffer
+        </MenuActionItem>
+        <MenuActionItem state={state}
+                        actionType={'revertBuffer'}
+                        actionRef={revertBufferActionRef}
+                        onClick={() => setRevertBufferDialogOpen(true)}>
+          Revert Buffer&hellip;
+        </MenuActionItem>
+      </Menu>
+      <RevertBufferDialog dispatch={dispatch}
+                          actionRef={revertBufferActionRef}
+                          dialogOpen={revertBufferDialogOpen}
+                          setDialogOpen={setRevertBufferDialogOpen}/>
+    </>
   );
 }
 
-function saveBufferCommand(ide, buffer) {
-  const unifiedPathname = buffer.unifiedPathname;
-  const contents = buffer.transaction.state.doc;
-  putFileContents(unifiedPathname,
-                  contents.toString(),
-                  () => onSaveBufferSuccess(ide, buffer, contents),
-                  errorMessage => onSaveBufferFailure(ide, errorMessage));
-  focusSelectedWindow(ide);
-}
-
-function onSaveBufferSuccess(staleIde, staleBuffer, contents) {
-  staleIde.setBuffers(buffers => {
-    const buffer = buffers.get(staleBuffer.id);
-    const newBuffers = new Map(buffers);
-    newBuffers.set(buffer.id, copyInstance(buffer, {
-      lastSavedContents: contents,
-      modified: !buffer.transaction.state.doc.eq(contents)
-    }));
-    return newBuffers;
-  });
-  staleIde.setMinibufferMessage(`Saved '${staleBuffer.unifiedPathname}'.`);
-}
-
-function onSaveBufferFailure(staleIde, errorMessage) {
-  staleIde.setMinibufferMessage(errorMessage);
-}
-
-function revertBufferCommand(ide, buffer) {
-  const unifiedPathname = buffer.unifiedPathname;
-  if (fileSystemIsWritable) {
-    getFileContents(unifiedPathname,
-                    contents => onRevertBufferSuccess(ide, buffer, contents),
-                    errorMessage => onRevertBufferFailure(ide, errorMessage));
-  } else {
-    zippedSystemFiles
-      .file(unifiedPathnamePathname(unifiedPathname).substring(1))
-      .async('string')
-      .then(contents => onRevertBufferSuccess(ide, buffer, contents))
-      .catch(error => onRevertBufferFailure(ide, error.message));
-  }
-  closeMenubar(ide);
-  focusSelectedWindow(ide);
-}
-
-function onRevertBufferSuccess(staleIde, staleBuffer, contents) {
-  staleIde.setBuffers(buffers => {
-    const buffer = buffers.get(staleBuffer.id);
-    const newBuffers = new Map(buffers);
-    const changes = {from: 0, to: buffer.transaction.state.doc.length, insert: contents};
-    const transaction = buffer.transaction.state.update({changes: changes});
-    newBuffers.set(buffer.id, copyInstance(buffer, {
-      transaction: transaction,
-      lastSavedContents: transaction.state.doc,
-      modified: false
-    }));
-    return newBuffers;
-  });
-  staleIde.setMinibufferMessage(`Reverted '${staleBuffer.unifiedPathname}'.`);
-}
-
-function onRevertBufferFailure(staleIde, errorMessage) {
-  staleIde.setMinibufferMessage(errorMessage);
+function RevertBufferDialog({dispatch, actionRef, dialogOpen, setDialogOpen}) {
+  const initialFocusRef = useRef();
+  return (
+    <Dialog open={dialogOpen}
+            onOpenChange={setDialogOpen}
+            initialFocus={initialFocusRef}>
+      <DialogTitle>
+        Revert Buffer
+      </DialogTitle>
+      <DialogDescription>
+        Revert buffer?
+      </DialogDescription>
+      <DialogButtons>
+        <DialogButton
+          onClick={() => {
+            setDialogOpen(false);
+          }}
+        >
+          Cancel
+        </DialogButton>
+        <DialogButton
+          ref={initialFocusRef}
+          onClick={() => {
+            const action = actionRef.current;
+            actions.revertBuffer.exec(dispatch, action);
+            setDialogOpen(false);
+          }}
+        >
+          Revert
+        </DialogButton>
+      </DialogButtons>
+    </Dialog>
+  );
 }
 
 /************/
 /* EditMenu */
 /************/
 
-function EditMenu({ide}) {
-  const [clearListenerMenubarDialogOpen, setClearListenerMenubarDialogOpen] = useState(false);
-  const {selectedWindow, selectedBuffer, isAllCapsBuffer, isEVLBuffer, isListenerBuffer} = selectedWindowAndBuffer(ide);
+function EditMenu({state, dispatch}) {
+  const clearListenerActionRef = useRef();
+  const [clearListenerDialogOpen, setClearListenerDialogOpen] = useState(false);
+  const changeSettingsActionRef = useRef();
+  const [changeSettingsDialogOpen, setChangeSettingsDialogOpen] = useState(false);
   return (
-    <MenubarMenu trigger="Edit"
-                 hidden={clearListenerMenubarDialogOpen}>
-      <MenubarItem disabled={!isAllCapsBuffer && !isEVLBuffer}
-                   onSelect={() => toggleHTMLModeCommand(ide, selectedWindow, selectedBuffer)}>
-        Toggle HTML Mode
-        <MenubarRightSlot>{toggleHTMLModeKeySeq}</MenubarRightSlot>
-      </MenubarItem>
-      <MenubarDialog open={clearListenerMenubarDialogOpen}
-                     onOpenChange={setClearListenerMenubarDialogOpen}
-                     disabled={!isListenerBuffer}
-                     onClose={() => {closeMenubar(ide); focusSelectedWindow(ide);}}
-                     title="Clear Listener...">
-        <p>
-          Clear '{selectedBuffer.name}'?
-        </p>
-        <DialogButtons>
-          <DialogDefaultButton onClick={() => {closeMenubar(ide); focusSelectedWindow(ide);}}>
-            Cancel
-          </DialogDefaultButton>
-          <DialogButton onClick={() => clearListenerCommand(ide, selectedBuffer)}>
-            Clear
-          </DialogButton>
-        </DialogButtons>
-      </MenubarDialog>
-    </MenubarMenu>
+    <>
+      <Menu state={state} trigger="Edit">
+        <MenuActionItem state={state}
+                        dispatch={dispatch}
+                        actionType={'toggleHTMLMode'}>
+          Toggle HTML Mode
+        </MenuActionItem>
+        <MenuActionItem state={state}
+                        actionType={'clearListener'}
+                        actionRef={clearListenerActionRef}
+                        onClick={() => setClearListenerDialogOpen(true)}>
+          Clear Listener&hellip;
+        </MenuActionItem>
+        <MenuSeparator/>
+        <MenuActionItem state={state}
+                        actionType={'changeSettings'}
+                        actionRef={changeSettingsActionRef}
+                        onClick={() => setChangeSettingsDialogOpen(true)}>
+          Settings&hellip;
+        </MenuActionItem>
+      </Menu>
+      <ClearListenerDialog dispatch={dispatch}
+                           actionRef={clearListenerActionRef}
+                           dialogOpen={clearListenerDialogOpen}
+                           setDialogOpen={setClearListenerDialogOpen}/>
+      <ChangeSettingsDialog state={state}
+                            dispatch={dispatch}
+                            actionRef={changeSettingsActionRef}
+                            dialogOpen={changeSettingsDialogOpen}
+                            setDialogOpen={setChangeSettingsDialogOpen}/>
+    </>
   );
 }
 
-function toggleHTMLModeCommand(ide, window, buffer) {
-  switch (window.displayMode) {
-    case DISPLAY_RAW: {
-      const newWindows = new Map(ide.windows);
-      newWindows.set(window.id, copyInstance(window, {
-        displayMode: DISPLAY_PENDING
-      }));
-      ide.setWindows(newWindows);
-      buffer.toggleOnHTMLMode(ide, window);
-      break;
-    }
-    case DISPLAY_HTML: {
-      URL.revokeObjectURL(window.htmlURL);
-      URL.revokeObjectURL(window.cssURL);
-      URL.revokeObjectURL(window.jsURL);
-      const newWindows = new Map(ide.windows);
-      newWindows.set(window.id, copyInstance(window, {
-        displayMode: DISPLAY_RAW,
-        htmlURL: null,
-        cssURL: null,
-        jsURL: null
-      }));
-      ide.setWindows(newWindows);
-      break;
-    }
-  }
-  focusSelectedWindow(ide, true);
+function ClearListenerDialog({dispatch, actionRef, dialogOpen, setDialogOpen}) {
+  const initialFocusRef = useRef();
+  return (
+    <Dialog open={dialogOpen}
+            onOpenChange={setDialogOpen}
+            initialFocus={initialFocusRef}>
+      <DialogTitle>
+        Clear Listener
+      </DialogTitle>
+      <DialogDescription>
+        Clear listener?
+      </DialogDescription>
+      <DialogButtons>
+        <DialogButton
+          onClick={() => {
+            setDialogOpen(false);
+          }}
+        >
+          Cancel
+        </DialogButton>
+        <DialogButton
+          ref={initialFocusRef}
+          onClick={() => {
+            const action = actionRef.current;
+            actions.clearListener.exec(dispatch, action);
+            setDialogOpen(false);
+          }}
+        >
+          Clear
+        </DialogButton>
+      </DialogButtons>
+    </Dialog>
+  );
 }
 
-function toggleHTMLModeCommand2(staleIde, staleWindow, html, cssURL, jsURL) {
-  staleIde.setWindows(windows => {
-    const window = windows.get(staleWindow.id);
-    const newWindows = new Map(windows);
-    const htmlBlob = new Blob([html], {type: 'text/html'});
-    const htmlURL = URL.createObjectURL(htmlBlob);
-    newWindows.set(window.id, copyInstance(window, {
-      displayMode: DISPLAY_HTML,
-      htmlURL: htmlURL,
-      cssURL: cssURL,
-      jsURL: jsURL
-    }));
-    return newWindows;
-  });
-  focusSelectedWindow(staleIde, true);
-}
+const fontSizes = Array.from({length: 23}, (element, index) => (index + 10) + 'px');
 
-function clearListenerCommand(ide, buffer) {
-  clearListener(ide, buffer);
-  closeMenubar(ide);
-  focusSelectedWindow(ide);
+function ChangeSettingsDialog({state, dispatch, actionRef, dialogOpen, setDialogOpen}) {
+  const [selectedColorScheme, setSelectedColorScheme] = useState(state.colorScheme);
+  const [selectedFontSize, setSelectedFontSize] = useState(state.fontSize);
+  return (
+    <Dialog open={dialogOpen}
+            onOpenChange={setDialogOpen}>
+      <DialogTitle>
+        Settings
+      </DialogTitle>
+      <form>
+        <p>Color Scheme:</p>
+        <RadioGroup name="colorScheme"
+                    values={['light', 'dark']}
+                    valueToLabel={value => value === 'light' ? 'Light Mode' : 'Dark Mode'}
+                    selectedValue={selectedColorScheme}
+                    setSelectedValue={setSelectedColorScheme}/>
+        <hr/>
+        <p>
+          <label htmlFor="fontSize">Font Size: </label>
+          <select id="fontSize"
+                  name="fontSize"
+                  value={selectedFontSize}
+                  onChange={event => setSelectedFontSize(event.target.value)}>
+            {fontSizes.map(fontSize =>
+              <option key={fontSize} value={fontSize}>
+                {fontSize}
+              </option>
+            )}
+          </select>
+        </p>
+        <DialogButtons>
+          <DialogButton
+            onClick={() => {
+              setSelectedColorScheme(state.colorScheme);
+              setSelectedFontSize(state.fontSize);
+              setDialogOpen(false);
+            }}
+          >
+            Cancel
+          </DialogButton>
+          <DialogButton
+            type="submit"
+            onClick={event => {
+              event.preventDefault();
+              const action = copyInstance(actionRef.current, {
+                colorScheme: selectedColorScheme,
+                fontSize: selectedFontSize
+              });
+              actions.changeSettings.exec(dispatch, action);
+              setDialogOpen(false);
+            }}
+          >
+            Apply
+          </DialogButton>
+        </DialogButtons>
+      </form>
+    </Dialog>
+  );
 }
 
 /************/
 /* EvalMenu */
 /************/
 
-function EvalMenu({ide}) {
-  const [restartEvaluatorMenubarDialogOpen, setRestartEvaluatorMenubarDialogOpen] = useState(false);
-  const [selectedEvaluator, setSelectedEvaluator] = useState(ide.selectedEvaluator);
-  const {selectedWindow, selectedBuffer, isEVLBuffer} = selectedWindowAndBuffer(ide);
+function EvalMenu({state, dispatch}) {
+  const restartEvaluatorActionRef = useRef();
+  const [restartEvaluatorDialogOpen, setRestartEvaluatorDialogOpen] = useState(false);
   return (
-    <MenubarMenu trigger="Eval"
-                 hidden={restartEvaluatorMenubarDialogOpen}>
-      <MenubarItem disabled={!isEVLBuffer}
-                   onSelect={() => evaluateFormCommand(ide, selectedWindow)}>
-        Evaluate Form
-        <MenubarRightSlot>{evaluateFormKeySeq}</MenubarRightSlot>
-      </MenubarItem>
-      <MenubarItem disabled={!isEVLBuffer}
-                   onSelect={() => loadBufferCommand(ide, selectedBuffer)}>
-        Load Buffer
-        <MenubarRightSlot>{loadBufferKeySeq}</MenubarRightSlot>
-      </MenubarItem>
-      <MenubarSeparator/>
-      <MenubarItem onSelect={() => abortEvaluationCommand(ide)}>
-        Abort Evaluation
-      </MenubarItem>
-      <MenubarDialog open={restartEvaluatorMenubarDialogOpen}
-                     onOpenChange={setRestartEvaluatorMenubarDialogOpen}
-                     onClose={() => {closeMenubar(ide); focusSelectedWindow(ide);}}
-                     title="Restart Evaluator...">
-        <ul className="radio">
-          {Array.from(evaluatorNames.entries()).map(([evaluatorName, evaluatorDisplayName]) =>
-            <li key={evaluatorName}
-                className="radio">
-              <input id={evaluatorName}
-                     type="radio"
-                     name="evaluatorName"
-                     value={evaluatorName}
-                     checked={evaluatorName === selectedEvaluator}
-                     onChange={() => setSelectedEvaluator(evaluatorName)}/>
-              <label htmlFor={evaluatorName}>
-                {evaluatorDisplayName}
-              </label>
-            </li>
-          )}
-        </ul>
-        <DialogButtons>
-          <DialogDefaultButton onClick={() => {closeMenubar(ide); focusSelectedWindow(ide);}}>
-            Cancel
-          </DialogDefaultButton>
-          <DialogButton onClick={() => restartEvaluatorCommand(ide, selectedEvaluator)}>
-            Restart
-          </DialogButton>
-        </DialogButtons>
-      </MenubarDialog>
-    </MenubarMenu>
+    <>
+      <Menu state={state} trigger="Eval">
+        <MenuActionItem state={state}
+                        dispatch={dispatch}
+                        actionType={'evaluateForm'}>
+          Evaluate Form
+        </MenuActionItem>
+        <MenuActionItem state={state}
+                        dispatch={dispatch}
+                        actionType={'loadBuffer'}>
+          Load Buffer
+        </MenuActionItem>
+        <MenuSeparator/>
+        <MenuActionItem state={state}
+                        dispatch={dispatch}
+                        actionType={'abortEvaluation'}>
+          Abort Evaluation
+        </MenuActionItem>
+        <MenuActionItem state={state}
+                        actionType={'restartEvaluator'}
+                        actionRef={restartEvaluatorActionRef}
+                        onClick={() => setRestartEvaluatorDialogOpen(true)}>
+          Restart Evaluator&hellip;
+        </MenuActionItem>
+      </Menu>
+      <RestartEvaluatorDialog state={state}
+                              dispatch={dispatch}
+                              actionRef={restartEvaluatorActionRef}
+                              dialogOpen={restartEvaluatorDialogOpen}
+                              setDialogOpen={setRestartEvaluatorDialogOpen}/>
+    </>
   );
 }
 
-function evaluateFormCommand(ide, window) {
-  const state = window.view.state;
-  const form = findForm(state, state.selection.main.anchor);
-  if (form !== null) {
-    const text = state.sliceDoc(form.from, form.to);
-    evaluateFirstForm(text, response => ide.setMinibufferMessage(formatForMinibuffer(response)));
-  }
-  focusSelectedWindow(ide);
-}
-
-function loadBufferCommand(ide, buffer) {
-  const state = buffer.transaction.state;
-  const text = state.sliceDoc();
-  evaluateAllForms(text, response  => ide.setMinibufferMessage(formatForMinibuffer(response)));
-  focusSelectedWindow(ide);
-}
-
-function abortEvaluationCommand(ide) {
-  abortEvaluation();
-  focusSelectedWindow(ide);
-}
-
-function restartEvaluatorCommand(ide, selectedEvaluator) {
-  ide.setSelectedEvaluator(selectedEvaluator);
-  startEvaluator(ide, selectedEvaluator);
-  closeMenubar(ide);
-  focusSelectedWindow(ide);
-}
-
-function startEvaluator(ide, selectedEvaluator) {
-  createEvaluator(
-    findFileBuffer(ide.buffers, '/system/core.js').transaction.state.sliceDoc(),
-    selectedEvaluator,
-    Array.from(ide.buffers.values()).filter(isEVLBuffer).map(buffer => buffer.transaction.state.sliceDoc()),
-    response => ide.setMinibufferMessage(formatForMinibuffer(response))
+function RestartEvaluatorDialog({state, dispatch, actionRef, dialogOpen, setDialogOpen}) {
+  const initialFocusRef = useRef();
+  const [selectedEvaluator, setSelectedEvaluator] = useState(state.selectedEvaluator);
+  return (
+    <Dialog open={dialogOpen}
+            onOpenChange={setDialogOpen}
+            initialFocus={initialFocusRef}>
+      <DialogTitle>
+        Restart Evaluator
+      </DialogTitle>
+      <form>
+        <p>Evaluator:</p>
+        <RadioGroup name="evaluator"
+                    values={Array.from(evaluators.keys())}
+                    valueToLabel={value => evaluators.get(value)}
+                    selectedValue={selectedEvaluator}
+                    setSelectedValue={setSelectedEvaluator}/>
+        <DialogButtons>
+          <DialogButton
+            onClick={() => {
+              setSelectedEvaluator(state.selectedEvaluator);
+              setDialogOpen(false);
+            }}
+          >
+            Cancel
+          </DialogButton>
+          <DialogButton
+            ref={initialFocusRef}
+            type="submit"
+            onClick={event => {
+              event.preventDefault();
+              const action = copyInstance(actionRef.current, {
+                selectedEvaluator: selectedEvaluator
+              });
+              actions.restartEvaluator.exec(dispatch, action);
+              setDialogOpen(false);
+            }}
+          >
+            Restart
+          </DialogButton>
+        </DialogButtons>
+      </form>
+    </Dialog>
   );
 }
 
@@ -947,213 +763,326 @@ function startEvaluator(ide, selectedEvaluator) {
 /* ViewMenu */
 /************/
 
-function ViewMenu({ide}) {
-  const selectedWindow = ide.windows.get(ide.selectedWindowId);
+function ViewMenu({state, dispatch}) {
   return (
-    <MenubarMenu trigger="View">
-      <MenubarItem disabled={ide.maximizedWindowId !== null}
-                   onSelect={() => selectOtherWindowCommand(ide, selectedWindow)}>
-        Select Other Window
-        <MenubarRightSlot>{selectOtherWindowKeySeq}</MenubarRightSlot>
-      </MenubarItem>
-      <MenubarItem onSelect={() => toggleMaximizedStateCommand(ide, selectedWindow)}>
+    <Menu state={state} trigger="View">
+      <MenuActionItem state={state}
+                      dispatch={dispatch}
+                      actionType={'selectPreviousWindow'}>
+        Select Previous Window
+      </MenuActionItem>
+      <MenuActionItem state={state}
+                      dispatch={dispatch}
+                      actionType={'selectNextWindow'}>
+        Select Next Window
+      </MenuActionItem>
+      <MenuActionItem state={state}
+                      dispatch={dispatch}
+                      actionType={'toggleMaximizedState'}>
         Toggle Maximized State
-        <MenubarRightSlot>{toggleMaximizedStateKeySeq}</MenubarRightSlot>
-      </MenubarItem>
-    </MenubarMenu>
+      </MenuActionItem>
+      <MenuSeparator/>
+      <MenuActionItem state={state}
+                      dispatch={dispatch}
+                      actionType={'deleteThisWindow'}>
+        Delete This Window
+      </MenuActionItem>
+      <MenuActionItem state={state}
+                      dispatch={dispatch}
+                      actionType={'deleteOtherWindows'}>
+        Delete Other Windows
+      </MenuActionItem>
+      <MenuActionItem state={state}
+                      dispatch={dispatch}
+                      actionType={'splitWindowVertically'}>
+        Split Window Vertically
+      </MenuActionItem>
+      <MenuActionItem state={state}
+                      dispatch={dispatch}
+                      actionType={'splitWindowHorizontally'}>
+        Split Window Horizontally
+      </MenuActionItem>
+    </Menu>
   );
-}
-
-function selectOtherWindowCommand(ide, window) {
-  const windowIds = Array.from(ide.windows.keys());
-  let otherWindowId = windowIds[0];
-  for (const windowId of windowIds) {
-    if (windowId > window.id) {
-      otherWindowId = windowId;
-      break;
-    }
-  }
-  document.getElementById(contentsAreaId(otherWindowId)).focus();
-}
-
-function toggleMaximizedStateCommand (ide, window) {
-  if (ide.maximizedWindowId === null) {
-    ide.setMaximizedWindowId(window.id);
-  } else {
-    ide.setMaximizedWindowId(null);
-  }
-  focusSelectedWindow(ide);
 }
 
 /**************/
 /* BufferMenu */
 /**************/
 
-function BufferMenu({ide}) {
-  const selectedWindow = ide.windows.get(ide.selectedWindowId);
+function BufferMenu({state, dispatch}) {
   return (
-    <MenubarMenu trigger="Buffers">
-      <MenubarRadioGroup value={selectedWindow.bufferId}>
-        {Array.from(ide.buffers.values()).map(buffer =>
-          <MenubarRadioItem key={buffer.id}
-                            value={buffer.id}
-                            onSelect={() => selectBufferCommand(ide, selectedWindow, buffer)}>
+    <Menu state={state} trigger="Buffers">
+      <MenuRadioGroup value={state.windows.get(state.selectedWindowId).bufferId}
+                      onValueChange={value => dispatch({type: 'switchBuffer', windowId: state.selectedWindowId, bufferId: value})}>
+        {Array.from(state.buffers.values()).map(buffer =>
+          <MenuRadioItem key={buffer.id} value={buffer.id}>
             {buffer.bufferMenuEntry()}
-          </MenubarRadioItem>
+          </MenuRadioItem>
         )}
-      </MenubarRadioGroup>
-    </MenubarMenu>
+      </MenuRadioGroup>
+    </Menu>
   );
-}
-
-function selectBufferCommand(ide, window, buffer) {
-  setWindowBuffer(ide, window, buffer);
-  focusSelectedWindow(ide, true);
 }
 
 /************/
 /* HelpMenu */
 /************/
 
-function HelpMenu({ide}) {
+function HelpMenu({state}) {
   return (
-    <MenubarMenu trigger="Help">
-      <MenubarItem onSelect={() => openLinkCommand(ide, 'https://evlambda.org')}>
+    <Menu state={state} trigger="Help">
+      <MenuLinkItem href="https://evlambda.org">
         Home
-      </MenubarItem>
-      <MenubarItem onSelect={() => openLinkCommand(ide, 'https://evlambda.org/changelog.php')}>
+      </MenuLinkItem>
+      <MenuLinkItem href="https://evlambda.org/ide/contents/toc.php">
+        Contents
+      </MenuLinkItem>
+      <MenuLinkItem href="https://evlambda.org/changelog.php">
         Changelog
-      </MenubarItem>
-      <MenubarItem onSelect={() => openLinkCommand(ide, 'https://evlambda.org/contact.php')}>
+      </MenuLinkItem>
+      <MenuLinkItem href="https://evlambda.org/contact.php">
         Contact
-      </MenubarItem>
-      <MenubarItem onSelect={() => openLinkCommand(ide, 'https://evlambda.org/my-account/login.php')}>
+      </MenuLinkItem>
+      <MenuLinkItem href="https://evlambda.org/my-account/login.php">
         My Account
-      </MenubarItem>
-      <MenubarSeparator/>
-      <MenubarItem onSelect={() => openLinkCommand(ide, 'https://evlambda.org/gitweb/gitweb.cgi?p=evlambda.git')}>
+      </MenuLinkItem>
+      <MenuSeparator/>
+      <MenuLinkItem href="https://evlambda.org/gitweb/gitweb.cgi?p=evlambda.git">
         Git Repository
-      </MenubarItem>
-      <MenubarItem onSelect={() => openLinkCommand(ide, 'https://discourse.evlambda.org')}>
+      </MenuLinkItem>
+      <MenuLinkItem href="https://discourse.evlambda.org">
         Discussions
-      </MenubarItem>
-      <MenubarItem onSelect={() => openLinkCommand(ide, 'https://discourse.evlambda.org/issues')}>
+      </MenuLinkItem>
+      <MenuLinkItem href="https://discourse.evlambda.org/issues">
         Issues
-      </MenubarItem>
-      <MenubarSeparator/>
-      <MenubarItem onSelect={() => openLinkCommand(ide, 'https://evlambda.org/cookie-policy.php')}>
+      </MenuLinkItem>
+      <MenuSeparator/>
+      <MenuLinkItem href="https://evlambda.org/cookie-policy.php">
         Cookie Policy
-      </MenubarItem>
-      <MenubarItem onSelect={() => openLinkCommand(ide, 'https://evlambda.org/privacy-policy.php')}>
+      </MenuLinkItem>
+      <MenuLinkItem href="https://evlambda.org/privacy-policy.php">
         Privacy Policy
-      </MenubarItem>
-      <MenubarItem onSelect={() => openLinkCommand(ide, 'https://evlambda.org/terms-of-service.php')}>
+      </MenuLinkItem>
+      <MenuLinkItem href="https://evlambda.org/terms-of-service.php">
         Terms of Service
-      </MenubarItem>
-      <MenubarItem onSelect={() => openLinkCommand(ide, 'https://evlambda.org/credits.php')}>
+      </MenuLinkItem>
+      <MenuLinkItem href="https://evlambda.org/credits.php">
         Credits
-      </MenubarItem>
-      <MenubarSeparator/>
-      <MenubarItem onSelect={() => openLinkCommand(ide, '/ide/bom.html')}>
+      </MenuLinkItem>
+      <MenuSeparator/>
+      <MenuLinkItem href="/ide/bom.html">
         Bill of Materials
-      </MenubarItem>
-    </MenubarMenu>
+      </MenuLinkItem>
+    </Menu>
   );
 }
 
-function openLinkCommand(ide, link) {
-  open(link, '_blank');
-  focusSelectedWindow(ide);
-}
+/**************/
+/* IDEInfobar */
+/**************/
 
-/***********/
-/* Infobar */
-/***********/
-
-function Infobar({ide}) {
+function IDEInfobar({state}) {
   return (
-    <InfobarRoot>
-      <InfobarItem>
-        {evaluatorNames.get(ide.selectedEvaluator)}
-      </InfobarItem>
-    </InfobarRoot>
+    <Box
+      sx={{
+        flex: '0 0 auto'
+      }}
+    >
+      <Infobar>
+        <InfobarItem>
+          {state.selectedEvaluator}
+        </InfobarItem>
+      </Infobar>
+    </Box>
   );
 }
 
-/***********/
-/* Section */
-/***********/
+/************/
+/* MainArea */
+/************/
 
-function Section({ide}) {
-  const sectionRef = useRef(null);
-  const [sectionRectangle, setSectionRectangle] = useState(null);
-  useLayoutEffect(() => {
-    setTimeout(() => {
-      setSectionRectangle(sectionRef.current.getBoundingClientRect());
-    }, 0);
-  }, [ide.windowSize]);
+function MainArea({state, dispatch}) {
+  const windows = Array.from(state.windows.values());
+  const nGridColumns = state.maximizedState ? 1 : nGridDivisions(windows, nHorizontalSplits);
+  const nGridRows = state.maximizedState ? 1 : nGridDivisions(windows, nVerticalSplits);
+  const gridTemplateColumns = Array(nGridColumns).fill('1fr').join(' ');
+  const gridTemplateRows = Array(nGridRows).fill('1fr').join(' ');
   return (
-    <section ref={sectionRef}>
-      {Array.from(ide.windows.values()).map(window => {
-        const buffer = ide.buffers.get(window.bufferId);
-        return (
-          <TilingWindow key={window.id + '.' + buffer.id + '.' + window.displayMode}
-                        onFocus={() => ide.setSelectedWindowId(window.id)}
-                        sectionRectangle={sectionRectangle}
-                        position={ide.maximizedWindowId === null ? window.position : (ide.maximizedWindowId === window.id ? '' : null)}>
-            {buffer.toolbar(ide, window)}
-            <WindowContentsArea>
-              <ContentsAreaRoot>
-                {buffer.contentsArea(ide, window)}
-              </ContentsAreaRoot>
-            </WindowContentsArea>
-            <WindowStatusbar>
-              <StatusbarRoot dataSelected={window.id === ide.selectedWindowId ? '' : null}>
-                {buffer.statusMessage()}
-              </StatusbarRoot>
-            </WindowStatusbar>
-          </TilingWindow>
-        );
-      })}
-    </section>
+    <Box
+      sx={{
+        flex: '1 0 auto',
+        display: 'grid',
+        gridTemplateColumns: gridTemplateColumns,
+        gridTemplateRows: gridTemplateRows,
+        // create a one pixel border above, below, and between windows
+        backgroundColor: 'border',
+        padding: '1px 0',
+        gap: '1px'
+      }}
+    >
+      {windows.map(window =>
+        <IDEWindow key={window.id + '.' + window.bufferId} state={state} dispatch={dispatch} window={window} nGridColumns={nGridColumns} nGridRows={nGridRows}/>
+      )}
+    </Box>
   );
 }
 
-/*********************/
-/* FakeWindowToolbar */
-/*********************/
+function nHorizontalSplits(string) {
+  let n = 0;
+  for (const char of string) if (char === 'L' || char === 'R') n++;
+  return n;
+}
 
-function FakeWindowToolbar ({ide, window}) {
+function nVerticalSplits(string) {
+  let n = 0;
+  for (const char of string) if (char === 'T' || char === 'B') n++;
+  return n;
+}
+
+function nGridDivisions(windows, nSplits) {
+  return Math.pow(2, windows.map(window => window.position).map(nSplits).reduce((x, y) => Math.max(x, y), 0));
+}
+
+/*************/
+/* IDEWindow */
+/*************/
+
+function IDEWindow({state, dispatch, window, nGridColumns, nGridRows}) {
+  let sx;
+  if (state.maximizedState) {
+    if (window.id === state.selectedWindowId) {
+      sx = {
+        gridColumn: '1 / 2',
+        gridRow: '1 / 2',
+        display: 'flex',
+        flexDirection: 'column'
+      };
+    } else {
+      sx = {
+        gridColumn: '1 / 2',
+        gridRow: '1 / 2',
+        display: 'none'
+      };
+    }
+  } else {
+    sx = {
+      ...gridArea(window.position, nGridColumns, nGridRows),
+      display: 'flex',
+      flexDirection: 'column'
+    };
+  }
   return (
-    <WindowToolbar>
-      <ToolbarRoot dataSelected={window.id === ide.selectedWindowId ? '' : null}>
-        <ToolbarButton onClick={() => ide.setMinibufferMessage('XXX')}>
-          XXX
-        </ToolbarButton>
-        <ToolbarButton onClick={() => ide.setMinibufferMessage('YYY')}>
-          YYY
-        </ToolbarButton>
-        <ToolbarButton onClick={() => ide.setMinibufferMessage('ZZZ')}>
-          ZZZ
-        </ToolbarButton>
-      </ToolbarRoot>
-    </WindowToolbar>
+    <Box sx={sx}>
+      <IDEBufferView state={state} dispatch={dispatch} window={window}/>
+      <IDEStatusbar state={state} window={window}/>
+    </Box>
   );
 }
 
-/********************/
-/* MinibufferWindow */
-/********************/
+function gridArea(position, nGridColumns, nGridRows) {
+  // top-left corner = (x0, y0)
+  // bottom-right corner = (x1, y1)
+  let x0 = 0;
+  let y0 = 0;
+  let x1 = nGridColumns;
+  let y1 = nGridRows;
+  for (const char of position) {
+    switch (char) {
+      case 'T':
+        y1 = y0 + (y1 - y0) / 2;
+        break;
+      case 'B':
+        y0 = y0 + (y1 - y0) / 2;
+        break;
+      case 'L':
+        x1 = x0 + (x1 - x0) / 2;
+        break;
+      case 'R':
+        x0 = x0 + (x1 - x0) / 2;
+        break;
+    }
+  }
+  return {
+    gridColumnStart: x0 + 1,
+    gridColumnEnd: x1 + 1,
+    gridRowStart: y0 + 1,
+    gridRowEnd: y1 + 1
+  };
+}
 
-function MinibufferWindow({ide}) {
+/*****************/
+/* IDEBufferView */
+/*****************/
+
+function IDEBufferView({state, dispatch, window}) {
+  function onFocus() {
+    document.defaultView.dispatchEvent(new CustomEvent('selectWindow', {detail: {windowId: window.id, focus: false}}));
+  }
+  if (window.htmlMode) {
+    return (
+      <Box
+        onFocus={onFocus}
+        sx={{
+          flex: '1 0 auto',
+          backgroundColor: 'background'
+        }}
+      >
+        <HTMLViewer state={state} window={window}/>
+      </Box>
+    );
+  } else {
+    return (
+      <Box
+        onFocus={onFocus}
+        sx={{
+          flex: '1 0 auto',
+          backgroundColor: 'background',
+          // keep CodeMirror focus outline inside buffer view
+          padding: '1px'
+        }}
+      >
+        <TextEditor state={state} dispatch={dispatch} window={window}/>
+      </Box>
+    );
+  }
+}
+
+/****************/
+/* IDEStatusbar */
+/****************/
+
+function IDEStatusbar({state, window}) {
   return (
-    <FillingWindow>
-      <WindowContentsArea>
-        <ContentsAreaRoot>
-          <Minibuffer message={ide.minibufferMessage}/>
-        </ContentsAreaRoot>
-      </WindowContentsArea>
-    </FillingWindow>
+    <Box
+      onClick={() => document.defaultView.dispatchEvent(new CustomEvent('selectWindow', {detail: {windowId: window.id, focus: true}}))}
+      sx={{
+        flex: '0 0 auto'
+      }}
+    >
+      <Statusbar selected={window.id === state.selectedWindowId}>
+        {state.buffers.get(window.bufferId).statusbarMessage()}
+      </Statusbar>
+    </Box>
+  );
+}
+
+/**************/
+/* BottomArea */
+/**************/
+
+function BottomArea({state}) {
+  return (
+    <Box
+      sx={{
+        flex: '0 0 auto',
+        backgroundColor: 'background',
+        // keep CodeMirror focus outline inside bottom area
+        padding: '1px'
+      }}
+    >
+      <Minibuffer state={state}/>
+    </Box>
   );
 }
 
@@ -1161,82 +1090,12 @@ function MinibufferWindow({ide}) {
 /* Initialization */
 /******************/
 
-let fileSystemIsWritable = null;
-let zippedSystemFiles = null;
+const rootElement = document.getElementById('root');
 
-function init(systemFiles) {
-  const buffers = new Map();
-  const url = new URL('/fs/system/get-capabilities', window.location.href);
-  fetch(url)
-    .then(response => {
-      if (response.ok) {
-        return response.json();
-      } else {
-        throw new Error('/fs/system/get-capabilities');
-      }
-    })
-    .then(json => {
-      fileSystemIsWritable = json.writable;
-      if (fileSystemIsWritable) {
-        return Promise.all(systemFiles.map(systemFile => {
-          const url = new URL('/fs/system/get-file-contents', window.location.href);
-          url.searchParams.set('pathname', '/' + systemFile);
-          return fetch(url)
-            .then(response => {
-              if (response.ok) {
-                return response.text();
-              } else {
-                throw new Error('/fs/system/get-file-contents');
-              }
-            })
-            .then(text => {
-              return text;
-            });
-        }));
-      } else {
-        const url = new URL('/ide/system-files.zip', window.location.href);
-        return fetch(url)
-          .then(response => {
-            if (response.ok) {
-              return response.arrayBuffer();
-            } else {
-              throw new Error('/ide/system-files.zip');
-            }
-          })
-          .then(arrayBuffer => {
-            return JSZip.loadAsync(arrayBuffer);
-          })
-          .then(zip => {
-            zippedSystemFiles = zip;
-            return Promise.all(systemFiles.map(systemFile => zip.file(systemFile).async('string')));
-          });
-      }
-    })
-    .then(systemFilesContents => {
-      for (let i = 0; i < systemFiles.length; i++) {
-        FileBuffer.create(buffers, '/system/' + systemFiles[i], systemFilesContents[i]);
-      }
-      ListenerBuffer.create(buffers, 'Listener 1');
-      const windows = new Map();
-      Window.create(windows, 'L', findFileBuffer(buffers, '/system/USER-MANUAL'));
-      Window.create(windows, 'R', findListenerBuffer(buffers, 'Listener 1'));
-      createRoot(document.querySelector('#root')).render(<IDE initialBuffers={buffers} initialWindows={windows}/>);
-    })
-    .catch(error => {
-      document.body.innerHTML = '<p class="error">The application failed to initialize.</p>';
-    });
-}
-
-init([
-  'USER-MANUAL',
-  'TUTORIAL',
-  'REFERENCE-MANUAL',
-  'IMPLEMENTATION-NOTES',
-  'BIBLIOGRAPHY',
-  'LICENSE',
-  'core.js',
-  'mantle.evl',
-  'evl2html.xslt',
-  'common.css',
-  'common.js'
-]);
+createInitialState()
+  .then(state => {
+    createRoot(rootElement).render(<IDE initialLightPalette={lightPalette} initialDarkPalette={darkPalette} initialState={state}/>);
+  })
+  .catch(error => {
+    rootElement.innerHTML = `<p>The application failed to initialize: ${htmlEscape(error.message)}</p>`;
+  });

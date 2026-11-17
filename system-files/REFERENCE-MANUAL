@@ -6,7 +6,6 @@
     <meta charset="utf-8">
     <title>Reference Manual</title>
     <link rel="stylesheet" href="___cssURL___"/>
-    <script>const windowId = ___windowId___;</script>
     <script src="___jsURL___"></script>
   </head>
   <body>
@@ -48,7 +47,7 @@
     <h3>Introduction</h3>
     <h4>Listener Buffers</h4>
     <p>Let us examine what happens when the form <code>(+ 123 456)</code> is evaluated in a listener buffer:</p>
-    <pre class="repl">&gt; (+ 123 456)<br>579</pre>
+    <pre class="repl"><span class="form">&gt; (+ 123 456)</span><br>579</pre>
     <p>The process can be broken down into the following five steps:</p>
     <p><b>Step 1</b> The sequence of characters <span class="charseq"><span class="char">(</span><span class="char">+</span><span class="char">&nbsp;</span><span class="char">1</span><span class="char">2</span><span class="char">3</span><span class="char">&nbsp;</span><span class="char">4</span><span class="char">5</span><span class="char">6</span><span class="char">)</span></span> is read from the listener buffer.</p>
     <p><b>Step 2</b> The reader converts the sequence of characters <span class="charseq"><span class="char">(</span><span class="char">+</span><span class="char">&nbsp;</span><span class="char">1</span><span class="char">2</span><span class="char">3</span><span class="char">&nbsp;</span><span class="char">4</span><span class="char">5</span><span class="char">6</span><span class="char">)</span></span> into the list <code>(+ 123 456)</code>. (The sequence of characters is a readable representation of the list.) This step can be broken down into the following two substeps:</p>
@@ -465,7 +464,7 @@
     <h4>Ninjas</h4>
     <p>This section illustrates the use of the hash-string construct.</p>
     <p>The Unicode character &ldquo;NINJA&rdquo; ($\unicode{1F977}$, high-surrogate $\unicode{D83E}$, low-surrogate $\unicode{DD77}$) represents a ninja with a nonrealistic skin tone:</p>
-    <pre class="repl">&gt; '(#"&#x1F977;")<br>(#"\U{D83E}" #"\U{DD77}")<br><br>&gt; #0"&#x1F977;"<br>#"\U{D83E}"<br><br>&gt; #1"&#x1F977;"<br>#"\U{DD77}"</pre>
+    <pre class="repl"><span class="form">&gt; '(#"&#x1F977;")</span><br>(#"\U{D83E}" #"\U{DD77}")<br><br><span class="form">&gt; #0"&#x1F977;"</span><br>#"\U{D83E}"<br><br><span class="form">&gt; #1"&#x1F977;"</span><br>#"\U{DD77}"</pre>
     <p>It is possible to obtain a ninja with a realistic skin tone by combining the Unicode character "NINJA" with one of the following skin-tone modifiers:</p>
     <table class="plain">
       <tr><th>Name</th><th>Code Point</th><th>High-Surrogate</th><th>Low-Surrogate</th><th>Sample</th></tr>
@@ -476,7 +475,7 @@
       <tr><td>EMOJI MODIFIER FITZPATRICK TYPE-6</td><td>$\unicode{1F3FF}$</td><td>$\unicode{D83C}$</td><td>$\unicode{DFFF}$</td><td>&#x1F3FF;</td></tr>
     </table>
     <p>Here is the result of combining the Unicode character &ldquo;NINJA&rdquo; with the different skin-tone modifiers:</p>
-    <pre class="repl">&gt; '(#"&#x1F977;&#x1F3FB;")<br>(#"\U{D83E}" #"\U{DD77}" #"\U{D83C}" #"\U{DFFB}")<br><br>&gt; '(#"&#x1F977;&#x1F3FC;")<br>(#"\U{D83E}" #"\U{DD77}" #"\U{D83C}" #"\U{DFFC}")<br><br>&gt; '(#"&#x1F977;&#x1F3FD;")<br>(#"\U{D83E}" #"\U{DD77}" #"\U{D83C}" #"\U{DFFD}")<br><br>&gt; '(#"&#x1F977;&#x1F3FE;")<br>(#"\U{D83E}" #"\U{DD77}" #"\U{D83C}" #"\U{DFFE}")<br><br>&gt; '(#"&#x1F977;&#x1F3FF;")<br>(#"\U{D83E}" #"\U{DD77}" #"\U{D83C}" #"\U{DFFF}")<br><br></pre>
+    <pre class="repl"><span class="form">&gt; '(#"&#x1F977;&#x1F3FB;")</span><br>(#"\U{D83E}" #"\U{DD77}" #"\U{D83C}" #"\U{DFFB}")<br><br><span class="form">&gt; '(#"&#x1F977;&#x1F3FC;")</span><br>(#"\U{D83E}" #"\U{DD77}" #"\U{D83C}" #"\U{DFFC}")<br><br><span class="form">&gt; '(#"&#x1F977;&#x1F3FD;")</span><br>(#"\U{D83E}" #"\U{DD77}" #"\U{D83C}" #"\U{DFFD}")<br><br><span class="form">&gt; '(#"&#x1F977;&#x1F3FE;")</span><br>(#"\U{D83E}" #"\U{DD77}" #"\U{D83C}" #"\U{DFFE}")<br><br><span class="form">&gt; '(#"&#x1F977;&#x1F3FF;")</span><br>(#"\U{D83E}" #"\U{DD77}" #"\U{D83C}" #"\U{DFFF}")<br><br></pre>
     <h3>Parser</h3>
     <p>The parser uses a context-free grammar to convert the sequence of tokens produced by the tokenizer into a sequence of objects. The conversion is conceptually a two-step process. During the first step, the parser converts the sequence of tokens into a derivation tree. During the second step, the parser assigns a meaning to the derivation tree.</p>
     <p>The construction of the derivation tree is directed by the context-free grammar. Because the parser ignores the tokens' values and only takes into account the tokens' categories when constructing the derivation tree, the terminal symbols of the context-free grammar are the names of the token categories.</p>
@@ -1416,7 +1415,7 @@
       <tr><td><code>(a b c d . e)</code></td><td>$[\code{1},\code{2},\code{3}]$</td><td>N/A (error: too few arguments)</td></tr>
     </table>
     <p>Here is one way to reproduce the preceding examples using plain function calls and <code>_vlambda</code> forms:</p>
-    <pre class="repl">&gt; ((_vlambda (a b) (list a b)) 1 2 3)<br>EvaluatorError: too-many-arguments: Too many arguments.<br><br>&gt; ((_vlambda (a b c) (list a b c)) 1 2 3)<br>(1 2 3)<br><br>&gt; ((_vlambda (a b c d) (list a b c d)) 1 2 3)<br>EvaluatorError: too-few-arguments: Too few arguments.<br><br>&gt; ((_vlambda a (list a)) 1 2 3)<br>((1 2 3))<br><br>&gt; ((_vlambda (a . b) (list a b)) 1 2 3)<br>(1 (2 3))<br><br>&gt; ((_vlambda (a b . c) (list a b c)) 1 2 3)<br>(1 2 (3))<br><br>&gt; ((_vlambda (a b c . d) (list a b c d)) 1 2 3)<br>(1 2 3 ())<br><br>&gt; ((_vlambda (a b c d . e) (list a b c d e)) 1 2 3)<br>EvaluatorError: too-few-arguments: Too few arguments.</pre>
+    <pre class="repl"><span class="form">&gt; ((_vlambda (a b) (list a b)) 1 2 3)</span><br>EvaluatorError: too-many-arguments: Too many arguments.<br><br><span class="form">&gt; ((_vlambda (a b c) (list a b c)) 1 2 3)</span><br>(1 2 3)<br><br><span class="form">&gt; ((_vlambda (a b c d) (list a b c d)) 1 2 3)</span><br>EvaluatorError: too-few-arguments: Too few arguments.<br><br><span class="form">&gt; ((_vlambda a (list a)) 1 2 3)</span><br>((1 2 3))<br><br><span class="form">&gt; ((_vlambda (a . b) (list a b)) 1 2 3)</span><br>(1 (2 3))<br><br><span class="form">&gt; ((_vlambda (a b . c) (list a b c)) 1 2 3)</span><br>(1 2 (3))<br><br><span class="form">&gt; ((_vlambda (a b c . d) (list a b c d)) 1 2 3)</span><br>(1 2 3 ())<br><br><span class="form">&gt; ((_vlambda (a b c d . e) (list a b c d e)) 1 2 3)</span><br>EvaluatorError: too-few-arguments: Too few arguments.</pre>
     <h3>Evaluation Rules in Continuation-Passing Style</h3>
     <p>Elementary continuations:</p>
     <ul>

@@ -156,15 +156,14 @@ function evaluateAllForms(text) {
   return success(output);
 }
 
-function convertEVLToXML(text) {
+function convertEVLToXML({text, anchor}) {
   const tokenizer = new Tokenizer(text, true);
-  let xml = null;
+  tokenizer.anchor = anchor === undefined ? 0 : anchor;
   try {
-    xml = doConvertEVLToXML(tokenizer);
+    return success(doConvertEVLToXML(tokenizer));
   } catch(exception) {
     return abortedOrError(exception);
   }
-  return success(xml);
 }
 
 /**********/
@@ -1227,6 +1226,7 @@ const XML_CONTEXT = 0;
 const EVL_CONTEXT = 1;
 
 function doConvertEVLToXML(tokenizer) {
+  tokenizer.drift = 0;
   let xml = '';
   const contextStack = [];
   let previousToken = BOI;
@@ -1234,14 +1234,14 @@ function doConvertEVLToXML(tokenizer) {
   let token = null;
   while ((token = sketchyRead(tokenizer, contextStack)) !== EOI) {
     if (context === XML_CONTEXT) {
-      xml += convertXMLWhitespace(previousToken, tokenizer.whitespace, token);
+      xml += convertXMLWhitespace(tokenizer, previousToken, token);
     } else if (context = EVL_CONTEXT) {
-      xml += convertEVLWhitespace(previousToken, tokenizer.whitespace, token);
+      xml += convertEVLWhitespace(tokenizer, previousToken, token);
     } else { // top-level context
       xml += tokenizer.whitespace;
     }
     if (token === EVL_TOKEN) {
-      xml += xmlEscape(tokenizer.lexeme);
+      xml += xmlEscapeEVLToken(tokenizer);
     } else { // XML_TOKEN or EOL_COMMENT
       xml += tokenizer.lexeme;
     }
@@ -1249,20 +1249,35 @@ function doConvertEVLToXML(tokenizer) {
     context = contextStack[contextStack.length - 1];
   }
   xml += tokenizer.whitespace;
-  return xml;
+  return {xmlContents: xml, anchor: tokenizer.anchor + tokenizer.drift};
 }
 
-function xmlEscape(string) {
-  return string.replace(/[<>&]/g, function (char) {
+function xmlEscapeEVLToken(tokenizer) {
+  const lexeme = tokenizer.lexeme;
+  const anchor = tokenizer.anchor;
+  let xml = '';
+  let position = tokenizer.position - lexeme.length;
+  for (const char of lexeme) {
     switch (char) {
       case '<':
-        return '&lt;';
+        xml += '&lt;';
+        if (anchor > position) tokenizer.drift += 3;
+        break;
       case '>':
-        return '&gt;';
+        xml += '&gt;';
+        if (anchor > position) tokenizer.drift += 3;
+        break;
       case '&':
-        return '&amp;';
+        xml += '&amp;';
+        if (anchor > position) tokenizer.drift += 4;
+        break;
+      default:
+        xml += char;
+        break;
     }
-  });
+    position++;
+  }
+  return xml;
 }
 
 function sketchyRead(tokenizer, contextStack) {
@@ -1364,22 +1379,31 @@ function isEVLToken(token) {
   return token === EVL_TOKEN || token === EOL_COMMENT;
 }
 
-function convertXMLWhitespace(previousToken, whitespace, token) {
+function convertXMLWhitespace(tokenizer, previousToken, token) {
+  const whitespace = tokenizer.whitespace;
+  const lexeme = tokenizer.lexeme;
+  const anchor = tokenizer.anchor;
   let xml = '';
+  const start = tokenizer.position - lexeme.length - whitespace.length;
+  const end = tokenizer.position - lexeme.length;
   if (isXMLToken(previousToken) && isEVLToken(token)) {
-    xml += whitespace;
-    xml += '<toplevelcode><blockcode>';
+    const suffix = '<toplevelcode><blockcode>';
+    xml += whitespace + suffix;
+    if (anchor >= end) tokenizer.drift += suffix.length;
   } else if (isEVLToken(previousToken) && isEVLToken(token)) {
     if (countNewlines(whitespace) >= 2) {
-      xml += '</blockcode></toplevelcode>';
-      xml += whitespace;
-      xml += '<toplevelcode><blockcode>';
+      const prefix = '</blockcode></toplevelcode>';
+      const suffix = '<toplevelcode><blockcode>';
+      xml += prefix + whitespace + suffix;
+      if (anchor > start) tokenizer.drift += prefix.length;
+      if (anchor >= end) tokenizer.drift += suffix.length;
     } else {
       xml += whitespace;
     }
   } else if (isEVLToken(previousToken) && isXMLToken(token)) {
-    xml += '</blockcode></toplevelcode>';
-    xml += whitespace;
+    const prefix = '</blockcode></toplevelcode>';
+    xml += prefix + whitespace;
+    if (anchor > start) tokenizer.drift += prefix.length;
   } else {
     xml += whitespace;
   }
@@ -1396,16 +1420,20 @@ function countNewlines(string) {
   return count;
 }
 
-function convertEVLWhitespace(previousToken, whitespace, token) {
+function convertEVLWhitespace(tokenizer, previousToken, token) {
+  const whitespace = tokenizer.whitespace;
+  const lexeme = tokenizer.lexeme;
+  const anchor = tokenizer.anchor;
   let xml = '';
+  const start = tokenizer.position - lexeme.length - whitespace.length;
   if (isEVLToken(previousToken) && isXMLToken(token)) {
-    xml += '</blockcode><indentation style="margin-left: ';
-    xml += countSpacesAfterFirstNewline(whitespace);
-    xml += 'ch;"><blockcomment>';
-    xml += whitespace;
+    const prefix = `</blockcode><indentation style="margin-left: ${countSpacesAfterFirstNewline(whitespace)}ch;"><blockcomment>`;
+    xml += prefix + whitespace;
+    if (anchor > start) tokenizer.drift += prefix.length;
   } else if (isXMLToken(previousToken) && isEVLToken(token)) {
-    xml += '</blockcomment></indentation><blockcode>';
-    xml += whitespace;
+    const prefix = '</blockcomment></indentation><blockcode>';
+    xml += prefix + whitespace;
+    if (anchor > start) tokenizer.drift += prefix.length;
   } else {
     xml += whitespace;
   }

@@ -1,14 +1,14 @@
 <chapter>
 <title>Recursive Functions</title>
-<para>...para...</para>
-<para>...para...</para>
+<p>...para...</p>
+<p>...para...</p>
 <section>
 <title>Factorial Function</title>
-<para>...para...</para>
-<para>...para...</para>
+<p>...para...</p>
+<p>...para...</p>
 (fdef fact (n)
-  <para>...block...</para>
-  <para>...block...</para>
+  <p>...block...</p>
+  <p>...block...</p>
   (if (= n 0)
       1 <comment>...eol...</comment>
     (* n (fact (- n 1))))) <comment>...eoll...</comment>
@@ -19,11 +19,11 @@
 </section>
 <section>
 <title>Fibonacci Sequence</title>
-<para>...para...</para>
-<para>...para...</para>
+<p>...para...</p>
+<p>...para...</p>
 (fdef fib (n)
-  <para>...block...</para>
-  <para>...block...</para>
+  <p>...block...</p>
+  <p>...block...</p>
   (if (= n 0)
       0 <comment>...eol...</comment>
     (if (= n 1)

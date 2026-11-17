@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 import {
-  htmlEscape
+  htmlEscape,
+  mapHTMLTags
 } from './utilities.js';
 
 const FOUND_NO_FORM = 0;
@@ -16,7 +17,7 @@ const EVALUATE_FIRST_FORM = 1;
 const EVALUATE_ALL_FORMS = 2;
 const CONVERT_EVL_TO_XML = 3;
 
-export const evaluatorNames = new Map([
+export const evaluators = new Map([
   ['directstyle', 'Direct Style'],
   ['cps', 'Continuation Passing Style'],
   ['oocps', 'Object-Oriented CPS'],
@@ -25,7 +26,7 @@ export const evaluatorNames = new Map([
   ['trampolinepp', 'Trampoline++']
 ]);
 
-let evaluator = null;
+let evaluator;
 let jobId = 0;
 const jobs = new Map();
 const abortSignalBuffer = new SharedArrayBuffer(1);
@@ -36,95 +37,107 @@ abortSignalArray[0] = 0;
 // => {id, action, input}
 // <= {id, status, output}
 
-function sendRequest(action, input, callback = null) {
-  const id = jobId++;
-  evaluator.postMessage({id: id, action: action, input: input});
-  if (callback !== null) {
-    jobs.set(id, callback);
-  }
-}
-
-export function createEvaluator(jsFile, selectedEvaluator, evlFiles, callback) {
-  if (evaluator !== null) {
-    evaluator.terminate();
-  }
-  for (const [id, callback] of jobs) {
-    callback({id: id, status: TERMINATED});
-  }
-  jobs.clear();
-  const blob = new Blob([jsFile], {type: 'text/javascript'});
-  const url = URL.createObjectURL(blob);
-  evaluator = new Worker(url);
-  URL.revokeObjectURL(url);
-  evaluator.onerror = (event) => {
-    console.log('ERROR CREATING EVALUATOR ' + event.lineno + ' ' + event.colno + ' ' + event.message);
-  }
-  evaluator.onmessage = (event) => {
-    const callback = jobs.get(event.data.id);
-    if (callback !== undefined) {
-      jobs.delete(event.data.id);
-      callback(event.data);
-    }
-  }
-  sendRequest(INITIALIZE, {abortSignalBuffer, selectedEvaluator, evlFiles}, callback);
-}
-
-export function evaluateFirstForm(text, callback) {
-  sendRequest(EVALUATE_FIRST_FORM, text , callback);
-}
-
-export function evaluateAllForms(text, callback) {
-  sendRequest(EVALUATE_ALL_FORMS, text, callback);
-}
-
-export function convertEVLToHTML(text, xsltString, cssURL, jsURL, windowId, callback) {
-  sendRequest(CONVERT_EVL_TO_XML, text, response => {
-    let result = null;
-    try {
-      switch (response.status) {
-        case SUCCESS:
-          const parser = new DOMParser();
-          const processor = new XSLTProcessor();
-          const serializer = new XMLSerializer();
-          const xsltDocument = parser.parseFromString(xsltString, 'application/xml');
-          processor.importStylesheet(xsltDocument);
-          processor.setParameter(null, 'cssURL', cssURL);
-          processor.setParameter(null, 'jsURL', jsURL);
-          processor.setParameter(null, 'windowId', windowId);
-          const xmlString = response.output;
-          const xmlDocument = parser.parseFromString(xmlString, 'application/xml');
-          const htmlDocument = processor.transformToDocument(xmlDocument);
-          const htmlString = serializer.serializeToString(htmlDocument);
-          //console.log(xmlString);
-          //console.log(htmlString);
-          result = htmlString;
-          break;
-        case ERROR:
-          result = errorPage(response.output, cssURL, jsURL, windowId);
-          break;
-        case ABORTED:
-          result = errorPage('ABORTED', cssURL, jsURL, windowId);
-          break;
-        case TERMINATED:
-          result = errorPage('TERMINATED', cssURL, jsURL, windowId);
-          break;
-      }
-    } catch(exception) {
-      result = errorPage(exception.message, cssURL, jsURL, windowId);
-    }
-    callback(result);
+function sendRequest(action, input) {
+  return new Promise((resolve, rejected) => {
+    const id = jobId++;
+    jobs.set(id, resolve);
+    evaluator.postMessage({id: id, action: action, input: input});
   });
 }
 
-function errorPage(message, cssURL, jsURL, windowId) {
-  let html = ''
+export function createEvaluator(coreFile, evlFiles, selectedEvaluator) {
+  if (evaluator) {
+    evaluator.terminate();
+  }
+  for (const [id, resolve] of jobs) {
+    resolve({id: id, status: TERMINATED});
+  }
+  jobs.clear();
+  const blob = new Blob([coreFile], {type: 'text/javascript'});
+  const url = URL.createObjectURL(blob);
+  evaluator = new Worker(url);
+  URL.revokeObjectURL(url);
+  evaluator.onerror = event => {
+    //console.log(`ERROR CREATING EVALUATOR ${event.lineno} ${event.colno} ${event.message}`);
+  };
+  evaluator.onmessage = event => {
+    const resolve = jobs.get(event.data.id);
+    if (resolve) {
+      jobs.delete(event.data.id);
+      resolve(event.data);
+    }
+  };
+  return sendRequest(INITIALIZE, {abortSignalBuffer, selectedEvaluator, evlFiles});
+}
+
+export function evaluateFirstForm(text) {
+  return sendRequest(EVALUATE_FIRST_FORM, text);
+}
+
+export function evaluateAllForms(text) {
+  return sendRequest(EVALUATE_ALL_FORMS, text);
+}
+
+export function convertEVLToHTML(text, savedAnchor, xslt, colorScheme, fontSize, cssURL, jsURL) {
+  return sendRequest(CONVERT_EVL_TO_XML, {text: text, anchor: savedAnchor})
+    .then(response => {
+      let result;
+      try {
+        switch (response.status) {
+          case SUCCESS:
+            const parser = new DOMParser();
+            const processor = new XSLTProcessor();
+            const serializer = new XMLSerializer();
+            processor.importStylesheet(parser.parseFromString(xslt, 'application/xml'));
+            processor.setParameter(null, 'colorScheme', colorScheme);
+            processor.setParameter(null, 'fontSize', fontSize);
+            processor.setParameter(null, 'cssURL', cssURL);
+            processor.setParameter(null, 'jsURL', jsURL);
+            let xmlContents = response.output.xmlContents;
+            if (savedAnchor !== undefined) {
+              const adjustedSavedAnchor = response.output.anchor;
+              let anchor;
+              mapHTMLTags(xmlContents, (stack, isStartTag, isEndTag, isEmptyElementTag, elementName, index) => {
+                if (stack.length !== 0 && ['chapter', 'section'].includes(stack[stack.length - 1]) && isStartTag && elementName !== 'title' && index <= adjustedSavedAnchor) {
+                  anchor = index;
+                }
+              });
+              if (anchor !== undefined) {
+                xmlContents = xmlContents.substring(0, anchor) + '<a id="scrollintoview"></a>' + xmlContents.substring(anchor);
+              }
+            }
+            const xmlDocument = parser.parseFromString(xmlContents, 'application/xml');
+            const htmlDocument = processor.transformToDocument(xmlDocument);
+            const htmlContents = serializer.serializeToString(htmlDocument);
+            //console.log(xmlContents);
+            //console.log(htmlContents);
+            result = htmlContents;
+            break;
+          case ERROR:
+            result = errorPage(response.output, colorScheme, fontSize, cssURL, jsURL);
+            break;
+          case ABORTED:
+            result = errorPage('ABORTED', colorScheme, fontSize, cssURL, jsURL);
+            break;
+          case TERMINATED:
+            result = errorPage('TERMINATED', colorScheme, fontSize, cssURL, jsURL);
+            break;
+        }
+      } catch(error) {
+        result = errorPage(error.message, colorScheme, fontSize, cssURL, jsURL);
+      }
+      return result;
+    });
+}
+
+function errorPage(message, colorScheme, fontSize, cssURL, jsURL) {
+  let html = '';
   html += '<!doctype html>';
-  html += '<html>';
+  html += `<html class="${colorScheme}" style="font-size: ${fontSize};">`;
   html += '<head>';
   html += '<meta charset="utf-8">';
   html += `<link rel="stylesheet" href="${cssURL}"/>`;
   html += `<script src="${jsURL}"></script>`;
-  html += `<script>const windowId = ${windowId};</script>`;
   html += '</head>';
   html += '<body>';
   html += `<p>${htmlEscape(message)}</p>`;
@@ -165,7 +178,7 @@ export function formatForMinibuffer(response) {
         } else {
           text = text + ', ';
         }
-        text = text + value.replaceAll('\n', '\u2424'); // SYMBOL FOR NEWLINE
+        text = text + value.replaceAll('\n', '\u2424'); // symbol for newline
       }
       return text;
     case ERROR:

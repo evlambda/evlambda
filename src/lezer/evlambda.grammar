@@ -66,4 +66,4 @@ XMLPureElement {
   XMLCharacterData { ![<]+ }
 }
 
-@external specialize { Symbol } specializeSymbol from "./tokens.js" { LanguageKeyword }
+@external specialize { Symbol } specializeSymbol from './tokens.js' { LanguageKeyword }

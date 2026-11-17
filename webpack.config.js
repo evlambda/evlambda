@@ -17,7 +17,7 @@ class ArchiveSystemFilesWebpackPlugin {
   apply(compiler) {
     compiler.hooks.done.tap(
       'Archive System Files Webpack Plugin',
-      (stats) => {
+      stats => {
         if (['production'].includes(stats.compilation.options.mode)) {
           const zip = new AdmZip();
           for (const file of fs.readdirSync(path.join(__dirname, 'system-files'))) {
@@ -34,7 +34,7 @@ class PublishSystemFilesWebpackPlugin {
   apply(compiler) {
     compiler.hooks.done.tap(
       'Publish System Files Webpack Plugin',
-      (stats) => {
+      stats => {
         if (['production'].includes(stats.compilation.options.mode)) {
           writeTOC();
         }
@@ -94,11 +94,20 @@ function writeTOC() {
 }
 
 function addTOCEntry(tocStream, filename) {
-  let contents = fs.readFileSync(path.join(__dirname, 'system-files', filename), {encoding: 'utf8'});
-  contents = contents.replaceAll('___cssURL___', 'common.css');
-  contents = contents.replaceAll('___jsURL___', 'common.js');
-  contents = contents.replaceAll('___windowId___', -1);
-  fs.writeFileSync(path.join(__dirname, 'ide', 'contents', filename + '.html'), contents);
+  let htmlContents = fs.readFileSync(path.join(__dirname, 'system-files', filename), {encoding: 'utf8'});
+  htmlContents = htmlContents.replace(/<html>|<head>|___cssURL___|___jsURL___/g, string => {
+    switch (string) {
+      case '<html>':
+        return `<html class="light">`;
+      case '<head>':
+        return `<head><link rel="canonical" href="https://evlambda.org/ide/contents/${filename + '.php'}"/>`;
+      case '___cssURL___':
+        return 'common.css';
+      case  '___jsURL___':
+        return 'common.js';
+    }
+  });
+  fs.writeFileSync(path.join(__dirname, 'ide', 'contents', filename + '.html'), htmlContents);
   const stream = fs.createWriteStream(path.join(__dirname, 'ide', 'contents', filename + '.php'));
   writePreamble(stream, true);
   stream.write(`<iframe src="${filename + '.html'}"></iframe>`);
@@ -111,7 +120,7 @@ class GenerateBOMWebpackPlugin {
   apply(compiler) {
     compiler.hooks.done.tap(
       'Generate BOM Webpack Plugin',
-      (stats) => {
+      stats => {
         if (['production'].includes(stats.compilation.options.mode)) {
           LicenseChecker.init(
             {start: '.'},
@@ -132,12 +141,12 @@ class GenerateBOMWebpackPlugin {
                 for (const [pathname, module] of stats.compilation._modules.entries()) {
                   const match = pathname.match(/\/node_modules\/([^@][^\/]*)\//);
                   // .../node_modules/xxx/... => xxx
-                  if (match !== null) {
+                  if (match) {
                     modules.add(match[1]);
                   } else {
                     const match = pathname.match(/\/node_modules\/(@[^\/]+\/[^\/]+)\//);
                     // .../node_modules/@xxx/yyy/... => @xxx/yyy
-                    if (match !== null) {
+                    if (match) {
                       modules.add(match[1]);
                     }
                   }
@@ -181,7 +190,7 @@ class GenerateBOMWebpackPlugin {
 
 function writePackageProperty(stream, pkg, propertyName) {
   const propertyValue = pkg[propertyName];
-  if (propertyValue !== undefined) {
+  if (propertyValue) {
     const escapedPropertyValue = htmlEscape(propertyValue);
     if (/^https?:\/\//.test(propertyValue)) {
       stream.write(`<p class="property">${propertyName}: <a href="${escapedPropertyValue}">${escapedPropertyValue}</a></p>`);
@@ -193,7 +202,7 @@ function writePackageProperty(stream, pkg, propertyName) {
 
 function writeLicenseFile(stream, pkg) {
   const licenseFile = pkg.licenseFile;
-  if (licenseFile !== undefined) {
+  if (licenseFile) {
     const basename = path.basename(licenseFile, path.extname(licenseFile)).toUpperCase();
     if (basename !== 'README' && fs.existsSync(licenseFile)) {
       stream.write('<pre>');
@@ -204,7 +213,7 @@ function writeLicenseFile(stream, pkg) {
 }
 
 function htmlEscape(string) {
-  return string.replace(/[<>&'"]/g, (char) => {
+  return string.replace(/[<>&'"]/g, char => {
     switch (char) {
       case '<':
         return '&lt;';
@@ -220,54 +229,60 @@ function htmlEscape(string) {
   });
 }
 
-export default {
-  entry: './src/ide.jsx',
-  output: {
-    path: path.join(__dirname, 'ide'),
-    filename: 'ide.js',
-    clean: true
-  },
-  module: {
-    rules: [
-      {
-        test: /\.(js|jsx)$/,
-        exclude: /node_modules/,
-        use: ['babel-loader']
-      },
-      {
-        test: /\.scss$/,
-        exclude: /node_modules/,
-        use: ['style-loader', 'css-loader', 'sass-loader']
-      }
-    ]
-  },
-  plugins: [
-    new HTMLWebpackPlugin({
-      template: './src/ide.html',
-      filename: 'ide.html'
-    }),
-    new ESLintWebpackPlugin({
-      extensions: ['js', 'jsx']
-    }),
-    new CopyWebpackPlugin({
-      patterns: [
+export default env => {
+  const mode = env.production ? 'production' : 'development';
+  console.log(`mode = ${mode}`);
+  return {
+    entry: './src/ide.jsx',
+    output: {
+      path: path.join(__dirname, 'ide'),
+      filename: 'ide.js',
+      clean: true
+    },
+    module: {
+      rules: [
         {
-          from: path.join(__dirname, 'node_modules', 'mathjax'),
-          to: path.join(__dirname, 'ide', 'mathjax')
-        },
-        {
-          from: path.join(__dirname, 'node_modules', '@mathjax', 'mathjax-newcm-font'),
-          to: path.join(__dirname, 'ide', 'mathjax-newcm-font')
-        },
-        {
-          from: path.join(__dirname, 'node_modules', '@mathjax', 'mathjax-stix2-font'),
-          to: path.join(__dirname, 'ide', 'mathjax-stix2-font')
+          test: /\.(js|jsx)$/,
+          exclude: /node_modules/,
+          use: [
+            {
+              loader: 'babel-loader',
+              options: {
+                envName: mode
+              }
+            }
+          ]
         }
       ]
-    }),
-    new ArchiveSystemFilesWebpackPlugin(),
-    new PublishSystemFilesWebpackPlugin(),
-    new GenerateBOMWebpackPlugin()
-  ],
-  mode: 'development'
-};
+    },
+    plugins: [
+      new HTMLWebpackPlugin({
+        template: './src/ide.html',
+        filename: 'ide.html'
+      }),
+      new ESLintWebpackPlugin({
+        extensions: ['js', 'jsx']
+      }),
+      new CopyWebpackPlugin({
+        patterns: [
+          {
+            from: path.join(__dirname, 'node_modules', 'mathjax'),
+            to: path.join(__dirname, 'ide', 'mathjax')
+          },
+          {
+            from: path.join(__dirname, 'node_modules', '@mathjax', 'mathjax-newcm-font'),
+            to: path.join(__dirname, 'ide', 'mathjax-newcm-font')
+          },
+          {
+            from: path.join(__dirname, 'node_modules', '@mathjax', 'mathjax-stix2-font'),
+            to: path.join(__dirname, 'ide', 'mathjax-stix2-font')
+          }
+        ]
+      }),
+      new ArchiveSystemFilesWebpackPlugin(),
+      new PublishSystemFilesWebpackPlugin(),
+      new GenerateBOMWebpackPlugin()
+    ],
+    mode: mode
+  };
+}

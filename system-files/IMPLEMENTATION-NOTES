@@ -6,7 +6,6 @@
     <meta charset="utf-8">
     <title>Implementation Notes</title>
     <link rel="stylesheet" href="___cssURL___"/>
-    <script>const windowId = ___windowId___;</script>
     <script src="___jsURL___"></script>
   </head>
   <body>

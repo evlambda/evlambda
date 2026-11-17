@@ -6,7 +6,6 @@
     <meta charset="utf-8">
     <title>User Manual</title>
     <link rel="stylesheet" href="___cssURL___"/>
-    <script>const windowId = ___windowId___;</script>
     <script src="___jsURL___"></script>
   </head>
   <body>
@@ -369,69 +368,69 @@
     </dl>
     <p>For any object $\object$, <code>'$\object$</code> is an abbreviation for <code>(quote $\object$)</code>.</p>
     <p>Here is the commented transcript, where each gray box contains a form and its values. The character &#x23CE; marks the places where the Return or Enter key should be pressed.</p>
-    <pre class="repl">&gt; (+ 1 2)&#x23CE;<br>3</pre>
+    <pre class="repl"><span class="form">&gt; (+ 1 2)&#x23CE;</span><br>3</pre>
     <p>The evaluation produces a result consisting of the sum of the two numbers <code>1</code> and <code>2</code>. Because numbers are self-evaluating, quoting the numbers is not necessary.</p>
-    <pre class="repl">&gt; (+ '1 '2)&#x23CE;<br>3</pre>
+    <pre class="repl"><span class="form">&gt; (+ '1 '2)&#x23CE;</span><br>3</pre>
     <p>The evaluation produces the same result if the numbers are quoted. Quoting self-evaluating objects is unidiomatic, though.</p>
-    <pre class="repl">&gt; (car '(1 2 3))&#x23CE;<br>1</pre>
+    <pre class="repl"><span class="form">&gt; (car '(1 2 3))&#x23CE;</span><br>1</pre>
     <p>The evaluation produces a result consisting of the first element of the list <code>(1 2 3)</code>. Because lists are not self-evaluating, quoting the list is necessary.</p>
-    <pre class="repl">&gt; (car (1 2 3))&#x23CE;<br>EvaluatorError: form-type-error:<br>The operator form does not evaluate to a function.</pre>
+    <pre class="repl"><span class="form">&gt; (car (1 2 3))&#x23CE;</span><br>EvaluatorError: form-type-error:<br>The operator form does not evaluate to a function.</pre>
     <p>The evaluation completes abruptly for a reason of type <code>error</code> if the list is not quoted. The explanation for this behavior is as follows: The evaluator treats the list <code>(1 2 3)</code> as a plain function call and the operator form, the number <code>1</code>, does not evaluate to a function.</p>
-    <pre class="repl">&gt; (cdr '(1 2 3))&#x23CE;<br>(2 3)</pre>
+    <pre class="repl"><span class="form">&gt; (cdr '(1 2 3))&#x23CE;</span><br>(2 3)</pre>
     <p>The evaluation produces a result consisting of the sublist of the list <code>(1 2 3)</code> obtained by omitting its first element.</p>
-    <pre class="repl">&gt; (car (cdr '(1 2 3)))&#x23CE;<br>2</pre>
+    <pre class="repl"><span class="form">&gt; (car (cdr '(1 2 3)))&#x23CE;</span><br>2</pre>
     <p>The evaluation produces a result consisting of the second element of the list <code>(1 2 3)</code>.</p>
-    <pre class="repl">&gt; (cdr (cdr '(1 2 3)))&#x23CE;<br>(3)</pre>
+    <pre class="repl"><span class="form">&gt; (cdr (cdr '(1 2 3)))&#x23CE;</span><br>(3)</pre>
     <p>The evaluation produces a result consisting of the sublist of the list <code>(1 2 3)</code> obtained by omitting its first two elements.</p>
-    <pre class="repl">&gt; (car (cdr (cdr '(1 2 3))))&#x23CE;<br>3</pre>
+    <pre class="repl"><span class="form">&gt; (car (cdr (cdr '(1 2 3))))&#x23CE;</span><br>3</pre>
     <p>The evaluation produces a result consisting of the third element of the list <code>(1 2 3)</code>.</p>
-    <pre class="repl">&gt; (cdr (cdr (cdr '(1 2 3))))&#x23CE;<br>()</pre>
+    <pre class="repl"><span class="form">&gt; (cdr (cdr (cdr '(1 2 3))))&#x23CE;</span><br>()</pre>
     <p>The evaluation produces a result consisting of the sublist of the list <code>(1 2 3)</code> obtained by omitting its first three elements.</p>
-    <pre class="repl">&gt; (car (cdr (cdr (cdr '(1 2 3)))))&#x23CE;<br>EvaluatorError: argument-type-error:<br>The 1st argument is not of type EVLCons.</pre>
+    <pre class="repl"><span class="form">&gt; (car (cdr (cdr (cdr '(1 2 3)))))&#x23CE;</span><br>EvaluatorError: argument-type-error:<br>The 1st argument is not of type EVLCons.</pre>
     <p>The evaluation completes abruptly for a reason of type <code>error</code> because the empty list is not a cons.</p>
-    <pre class="repl">&gt; (disk-area 2)&#x23CE;<br>EvaluatorError: unbound-variable:<br>The variable 'disk-area' is unbound in the function namespace.</pre>
+    <pre class="repl"><span class="form">&gt; (disk-area 2)&#x23CE;</span><br>EvaluatorError: unbound-variable:<br>The variable 'disk-area' is unbound in the function namespace.</pre>
     <p>The evaluation completes abruptly for a reason of type <code>error</code> because the global function <code>disk-area</code> is undefined.</p>
-    <pre class="repl">&gt; (fdef disk-area (r) (* 3.14 r r))&#x23CE;<br>disk-area</pre>
+    <pre class="repl"><span class="form">&gt; (fdef disk-area (r) (* 3.14 r r))&#x23CE;</span><br>disk-area</pre>
     <p>The evaluation produces a result consisting of the variable <code>disk-area</code>. More importantly, the evaluation has the side effect of defining the global function <code>disk-area</code>. In its intended usage, the function accepts the radius of a disk and returns the area of the disk computed using <code>3.14</code> as the value of pi. When the function is invoked, its body is evaluated with respect to a lexical environment binding, in the value namespace, the variable <code>r</code> to the argument of the invocation (that is, the radius of the disk).</p>
-    <pre class="repl">&gt; (disk-area 2)&#x23CE;<br>12.56</pre>
+    <pre class="repl"><span class="form">&gt; (disk-area 2)&#x23CE;</span><br>12.56</pre>
     <p>The evaluation produces the expected result.</p>
-    <pre class="repl">&gt; (fdef disk-area (r) (* 3.1416 r r))&#x23CE;<br>disk-area</pre>
+    <pre class="repl"><span class="form">&gt; (fdef disk-area (r) (* 3.1416 r r))&#x23CE;</span><br>disk-area</pre>
     <p>The evaluation has the side effect of redefining the global function <code>disk-area</code> to compute the area of the disk using <code>3.1416</code> as the value of pi.</p>
-    <pre class="repl">&gt; (disk-area 2)&#x23CE;<br>12.5664</pre>
+    <pre class="repl"><span class="form">&gt; (disk-area 2)&#x23CE;</span><br>12.5664</pre>
     <p>The evaluation produces the expected result.</p>
-    <pre class="repl">&gt; (fdef disk-area (r) (* *pi* r r))&#x23CE;<br>disk-area</pre>
+    <pre class="repl"><span class="form">&gt; (fdef disk-area (r) (* *pi* r r))&#x23CE;</span><br>disk-area</pre>
     <p>The evaluation has the side effect of redefining the global function <code>disk-area</code> to compute the area of the disk using the value of the global variable <code>*pi*</code> as the value of pi. It is customary for a global or dynamic variable to have a name starting and ending with an asterisk.</p>
-    <pre class="repl">&gt; (disk-area 2)&#x23CE;<br>EvaluatorError: unbound-variable:<br>The variable '*pi*' is unbound in the value namespace.</pre>
+    <pre class="repl"><span class="form">&gt; (disk-area 2)&#x23CE;</span><br>EvaluatorError: unbound-variable:<br>The variable '*pi*' is unbound in the value namespace.</pre>
     <p>The evaluation completes abruptly for a reason of type <code>error</code> because the global variable <code>*pi*</code> is undefined.</p>
-    <pre class="repl">&gt; (vdef *pi* 3.141593)&#x23CE;<br>*pi*</pre>
+    <pre class="repl"><span class="form">&gt; (vdef *pi* 3.141593)&#x23CE;</span><br>*pi*</pre>
     <p>The evaluation produces a result consisting of the variable <code>*pi*</code>. More importantly, the evaluation has the side effect of defining the global variable <code>*pi*</code>.</p>
-    <pre class="repl">&gt; *pi*&#x23CE;<br>3.141593</pre>
+    <pre class="repl"><span class="form">&gt; *pi*&#x23CE;</span><br>3.141593</pre>
     <p>The global variable <code>*pi*</code> has the value <code>3.141593</code>.</p>
-    <pre class="repl">&gt; (disk-area 2)&#x23CE;<br>12.566372</pre>
+    <pre class="repl"><span class="form">&gt; (disk-area 2)&#x23CE;</span><br>12.566372</pre>
     <p>The evaluation produces the expected result.</p>
-    <pre class="repl">&gt; (vdef *pi* 3.14159265)&#x23CE;<br>*pi*</pre>
+    <pre class="repl"><span class="form">&gt; (vdef *pi* 3.14159265)&#x23CE;</span><br>*pi*</pre>
     <p>The evaluation has the side effect of redefining the global variable <code>*pi*</code>.</p>
-    <pre class="repl">&gt; *pi*&#x23CE;<br>3.14159265</pre>
+    <pre class="repl"><span class="form">&gt; *pi*&#x23CE;</span><br>3.14159265</pre>
     <p>The global variable <code>*pi*</code> has the value <code>3.14159265</code>.</p>
-    <pre class="repl">&gt; (disk-area 2)&#x23CE;<br>12.5663706</pre>
+    <pre class="repl"><span class="form">&gt; (disk-area 2)&#x23CE;</span><br>12.5663706</pre>
     <p>The evaluation produces the expected result.</p>
-    <pre class="repl">&gt; (values)&#x23CE;</pre>
+    <pre class="repl"><span class="form">&gt; (values)&#x23CE;</span></pre>
     <p>The evaluation produces a result consisting of zero values.</p>
-    <pre class="repl">&gt; (values 1)&#x23CE;<br>1</pre>
+    <pre class="repl"><span class="form">&gt; (values 1)&#x23CE;</span><br>1</pre>
     <p>The evaluation produces a result consisting of one value: <code>1</code>.</p>
-    <pre class="repl">&gt; 1&#x23CE;<br>1</pre>
+    <pre class="repl"><span class="form">&gt; 1&#x23CE;</span><br>1</pre>
     <p>Producing a result consisting of one value is the default behavior so using <code>values</code> in this case is unnecessary and unidiomatic.</p>
-    <pre class="repl">&gt; (values 1 2)&#x23CE;<br>1<br>2</pre>
+    <pre class="repl"><span class="form">&gt; (values 1 2)&#x23CE;</span><br>1<br>2</pre>
     <p>The evaluation produces a result consisting of two values: <code>1</code> and <code>2</code>.</p>
-    <pre class="repl">&gt; (list (values) (values 1) 1 (values 1 2))&#x23CE;<br>(#v 1 1 1)</pre>
+    <pre class="repl"><span class="form">&gt; (list (values) (values 1) 1 (values 1 2))&#x23CE;</span><br>(#v 1 1 1)</pre>
     <p>The primary values of the forms <code>(values)</code>, <code>(values 1)</code>, <code>1</code>, and <code>(values 1 2)</code> are <code>#v</code>, <code>1</code>, <code>1</code>, and <code>1</code>, respectively.</p>
-    <pre class="repl">&gt; (loop)&#x23CE;<br>ABORTED</pre>
+    <pre class="repl"><span class="form">&gt; (loop)&#x23CE;</span><br>ABORTED</pre>
     <p>The evaluation is caught in an infinite loop. The Abort Evaluation command from the Eval menu is one way to stop the evaluation and get a new prompt.</p>
-    <pre class="repl">&gt; (disk-area 2)&#x23CE;<br>12.5663706</pre>
+    <pre class="repl"><span class="form">&gt; (disk-area 2)&#x23CE;</span><br>12.5663706</pre>
     <p>Aborting an evaluation has no effect on the global definitions.</p>
-    <pre class="repl">&gt; (loop)&#x23CE;<br>TERMINATED</pre>
+    <pre class="repl"><span class="form">&gt; (loop)&#x23CE;</span><br>TERMINATED</pre>
     <p>The evaluation is caught in an infinite loop. The Restart Evaluator&hellip; command from the Eval menu is another way to stop the evaluation and get a new prompt.</p>
-    <pre class="repl">&gt; (disk-area 2)&#x23CE;<br>EvaluatorError: unbound-variable:<br>The variable 'disk-area' is unbound in the function namespace.</pre>
+    <pre class="repl"><span class="form">&gt; (disk-area 2)&#x23CE;</span><br>EvaluatorError: unbound-variable:<br>The variable 'disk-area' is unbound in the function namespace.</pre>
     <p>Restarting the evaluator erases all global definitions.</p>
     <h2>Menu Bar</h2>
     <h3>File Menu</h3>

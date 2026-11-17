@@ -4,3 +4,5 @@ private/
 /node_modules/
 /src/lezer/evlambda.js
 /src/lezer/evlambda.terms.js
+/src/lezer/evlistener.js
+/src/lezer/evlistener.terms.js

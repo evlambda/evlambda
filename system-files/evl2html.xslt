@@ -3,20 +3,20 @@
 <!-- SPDX-License-Identifier: BSD-3-Clause -->
 <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
   <xsl:output method="html" doctype-system="about:legacy-compat" encoding="utf-8"/>
+  <xsl:param name="colorScheme"/>
+  <xsl:param name="fontSize"/>
   <xsl:param name="cssURL"/>
   <xsl:param name="jsURL"/>
-  <xsl:param name="windowId"/>
   <xsl:template match="node()|@*">
     <xsl:copy>
       <xsl:apply-templates select="node()|@*"/>
     </xsl:copy>
   </xsl:template>
   <xsl:template match="/chapter">
-    <html>
+    <html class="{$colorScheme}" style="font-size: {$fontSize};">
       <head>
         <meta charset="utf-8"/>
         <link rel="stylesheet" href="{$cssURL}"/>
-        <script>const windowId = <xsl:value-of select="$windowId"/>;</script>
         <script src="{$jsURL}"></script>
       </head>
       <body>

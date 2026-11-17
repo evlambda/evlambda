@@ -17,7 +17,7 @@ import {
   syntaxTree
 } from '@codemirror/language';
 
-const parserWithMetadata = parser.configure({
+export const parserWithMetadata = parser.configure({
   props: [
     styleTags({
       Void: tags.null,
@@ -25,7 +25,7 @@ const parserWithMetadata = parser.configure({
       Number: tags.number,
       Character: tags.character,
       String: tags.string,
-      Symbol: tags.name,
+      //Symbol: tags.name,
       LanguageKeyword: tags.keyword,
       'Quote Quasiquote Unquote UnquoteSplicing HashPlus HashMinus': tags.punctuation,
       'OpeningParenthesis ClosingParenthesis HashOpeningParenthesis': tags.paren,
@@ -144,24 +144,25 @@ function isLocalFunctionDefinition(context) {
 //   )
 
 function indentList(context) {
-  const defaultIndentation = context.column(context.node.from) + 1;
+  const offset = context.lineAt(context.node.from).text.startsWith('> \u{E0001}\u{E0065}\u{E0076}\u{E006C}') ? 4 : 0;
+  const defaultIndentation = context.column(context.node.from) + 1 - offset;
   let child = context.node.firstChild;
   let n = 0;
-  let operatorTo = null;
-  let firstOperandFrom = null;
-  let specialIndentation = undefined;
+  let operatorTo;
+  let firstOperandFrom;
+  let specialIndentation;
   if (isLocalFunctionDefinition(context)) {
     specialIndentation = [1, 4, 2];
   }
-  while (child !== null) {
+  while (child) {
     switch (n) {
       case 0: // opening parenthesis
         break;
       case 1: // operator
         operatorTo = child.to;
-        if (specialIndentation === undefined && child.name === 'EVLObject') {
+        if (!specialIndentation && child.name === 'EVLObject') {
           const node = child.firstChild;
-          if (node !== null && (node.name === 'Symbol' || node.name === 'LanguageKeyword')) {
+          if (node && (node.name === 'Symbol' || node.name === 'LanguageKeyword')) {
             specialIndentation = specialIndentations.get(context.state.sliceDoc(node.from, node.to));
           }
         }
@@ -173,7 +174,7 @@ function indentList(context) {
         break;
     }
     if (child.from >= context.pos) { // first child after pos
-      if (specialIndentation !== undefined) {
+      if (specialIndentation) {
         const [nspecials, special, ordinary] = specialIndentation;
         switch (n) {
           case 0: // opening parenthesis
@@ -181,7 +182,7 @@ function indentList(context) {
           case 1: // operator
             return defaultIndentation;
           default:
-            return context.column(context.node.from) + (n - 1 <= nspecials ? special : ordinary);
+            return context.column(context.node.from) + (n - 1 <= nspecials ? special : ordinary) - offset;
         }
       } else {
         switch (n) {
@@ -195,7 +196,7 @@ function indentList(context) {
             if (context.state.sliceDoc(operatorTo, firstOperandFrom).includes('\n')) {
               return defaultIndentation;
             } else {
-              return context.column(context.node.from) + firstOperandFrom - context.node.from;
+              return context.column(context.node.from) + firstOperandFrom - context.node.from - offset;
             }
         }
       }
@@ -219,7 +220,7 @@ export function evlambda() {
 function findTopEVLObject(tree, position, side) {
   let node = tree.resolve(position, side);
   let topEVLObject = null;
-  while (node !== null) {
+  while (node) {
     if (node.name === 'EVLObject') {
       topEVLObject = node;
     }
@@ -228,21 +229,21 @@ function findTopEVLObject(tree, position, side) {
   return topEVLObject;
 }
 
-export function findForm(state, position) {
-  const tree = syntaxTree(state);
+export function findForm(editorState, position) {
+  const tree = syntaxTree(editorState);
   const formCoveringPosition = findTopEVLObject(tree, position, 0);
-  if (formCoveringPosition !== null) {
+  if (formCoveringPosition) {
     return formCoveringPosition;
   }
   const formDirectlyAfterPosition = findTopEVLObject(tree, position, 1);
-  if (formDirectlyAfterPosition !== null) {
+  if (formDirectlyAfterPosition) {
     return formDirectlyAfterPosition;
   }
-  while (position > 0 && ' \n'.includes(state.sliceDoc(position - 1, position))) {
+  while (position > 0 && ' \n'.includes(editorState.sliceDoc(position - 1, position))) {
     position--;
   }
   const formBeforePosition = findTopEVLObject(tree, position, -1);
-  if (formBeforePosition !== null) {
+  if (formBeforePosition) {
     return formBeforePosition;
   }
   return null;

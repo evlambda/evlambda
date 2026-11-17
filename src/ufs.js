@@ -23,7 +23,6 @@ function isClientError (response) {
 const NULL_RESPONSE = 0;
 const TEXT_RESPONSE = 1;
 const JSON_RESPONSE = 2;
-const BLOB_RESPONSE = 3;
 
 function handleUFSResponse(response, kind) {
   switch (response.status) {
@@ -35,33 +34,31 @@ function handleUFSResponse(response, kind) {
           return response.text();
         case JSON_RESPONSE:
           return response.json();
-        case BLOB_RESPONSE:
-          return response.blob();
         default:
           throw new Error();
       }
     case 400:
-      return response.text(); // the body contains a plain text error message suitable to show to the user
+      return response.text();
     default:
       throw new Error(response.statusText);
   }
 }
 
-function handleUFSError(error, onError) {
+function handleUFSError(error) {
   if (error instanceof NetworkError) {
-    onError('The server is unreachable.');
+    throw new Error('The server is unreachable.');
   } else if (error instanceof ClientError) {
-    onError(error.message);
+    throw new Error(error.message);
   } else {
-    onError('Internal server error.');
+    throw new Error('Internal server error.');
   }
 }
 
-export function getFileSystemCapabilities(unifiedPathname, onSuccess, onFailure) {
+export function getFileSystemCapabilities(unifiedPathname) {
   let clientError = false;
   const fileSystemName = unifiedPathnameFileSystemName(unifiedPathname);
   const url = new URL('/fs/' + fileSystemName + '/get-capabilities', window.location.href);
-  fetch(url, {
+  return fetch(url, {
     method: 'GET'
   }).catch(() => {
     throw new NetworkError();
@@ -73,19 +70,19 @@ export function getFileSystemCapabilities(unifiedPathname, onSuccess, onFailure)
       throw new ClientError(data);
     } else {
       // data = {writable: <boolean>}
-      onSuccess(data);
+      return data;
     }
   }).catch(error => {
-    handleUFSError(error, onFailure);
+    handleUFSError(error);
   });
 }
 
-export function getFileContents(unifiedPathname, onSuccess, onFailure) {
+export function getFileContents(unifiedPathname) {
   let clientError = false;
   const fileSystemName = unifiedPathnameFileSystemName(unifiedPathname);
   const url = new URL('/fs/' + fileSystemName + '/get-file-contents', window.location.href);
   url.searchParams.set('pathname', unifiedPathnamePathname(unifiedPathname));
-  fetch(url, {
+  return fetch(url, {
     method: 'GET'
   }).catch(() => {
     throw new NetworkError();
@@ -97,19 +94,19 @@ export function getFileContents(unifiedPathname, onSuccess, onFailure) {
       throw new ClientError(data);
     } else {
       // data = <string>
-      onSuccess(data);
+      return data;
     }
   }).catch(error => {
-    handleUFSError(error, onFailure);
+    handleUFSError(error);
   });
 }
 
-export function putFileContents(unifiedPathname, contents, onSuccess, onFailure) {
+export function putFileContents(unifiedPathname, contents) {
   let clientError = false;
   const fileSystemName = unifiedPathnameFileSystemName(unifiedPathname);
   const url = new URL('/fs/' + fileSystemName + '/put-file-contents', window.location.href);
   url.searchParams.set('pathname', unifiedPathnamePathname(unifiedPathname));
-  fetch(url, {
+  return fetch(url, {
     method: 'PUT',
     headers: {'Content-Type': 'application/octet-stream'},
     body: contents
@@ -123,9 +120,9 @@ export function putFileContents(unifiedPathname, contents, onSuccess, onFailure)
       throw new ClientError(data);
     } else {
       // data = <null>
-      onSuccess();
+      return data;
     }
   }).catch(error => {
-    handleUFSError(error, onFailure);
+    handleUFSError(error);
   });
 }

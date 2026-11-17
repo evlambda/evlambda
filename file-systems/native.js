@@ -16,7 +16,7 @@ function toNativePathname(pathnameSegments, options) {
 
 function checkIsRegularFile(nativePathname) {
   const stat = fs.statSync(nativePathname, {throwIfNoEntry: false});
-  if (stat === undefined) {
+  if (!stat) {
     throw new Error('The file does not exist.');
   }
   if (!stat.isFile()) {
@@ -24,7 +24,7 @@ function checkIsRegularFile(nativePathname) {
   }
 }
 
-export function getCapabilities(options) {
+export function getFileSystemCapabilities(options) {
   return {writable: options.writable};
 }
 

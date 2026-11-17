@@ -3,7 +3,7 @@
 
 import express from 'express';
 import fs from 'fs';
-import { Buffer } from 'buffer';
+import {Buffer} from 'buffer';
 
 class ClientError extends Error {}
 
@@ -44,14 +44,14 @@ function getContents(req) {
 }
 
 function makeRouter(fileSystem, options) {
-  let root = null;
+  let root;
   try {
     root = fs.realpathSync.native(options.root);
-  } catch (exception) {
-    if (exception.code = 'ENOENT') {
+  } catch (error) {
+    if (error.code === 'ENOENT') {
       throw new Error('The root does not exist.');
     } else {
-      throw exception;
+      throw error;
     }
   }
   const stat = fs.statSync(root);
@@ -62,7 +62,7 @@ function makeRouter(fileSystem, options) {
   options.ClientError = ClientError;
   const router = express.Router();
   router.get('/get-capabilities', (req, res) => {
-    res.json(fileSystem.getCapabilities(options));
+    res.json(fileSystem.getFileSystemCapabilities(options));
   });
   router.get('/get-file-contents', (req, res) => {
     const pathnameSegments = getPathnameSegments(req);

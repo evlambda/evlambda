@@ -6,7 +6,6 @@
     <meta charset="utf-8">
     <title>Tutorial</title>
     <link rel="stylesheet" href="___cssURL___"/>
-    <script>const windowId = ___windowId___;</script>
     <script src="___jsURL___"></script>
   </head>
   <body>
@@ -20,18 +19,18 @@
       <dt><code>(not $\boolean$)</code> &DoubleRightArrow; $\boolean$</dt>
       <dd>The function returns <code>#t</code> if $\boolean$ is <code>#f</code> and <code>#f</code> if $\boolean$ is <code>#t</code>.</dd>
     </dl>
-    <pre class="repl">&gt; (not #t)<br>#f<br><br>&gt; (not #f)<br>#t</pre>
+    <pre class="repl"><span class="form">&gt; (not #t)</span><br>#f<br><br><span class="form">&gt; (not #f)</span><br>#t</pre>
     <p>In the following two template macro calls, $\metavar{test-forms}$ matches any sequence of zero or more objects.</p>
     <dl>
       <dt><code>(and $\metavar{test-forms}$)</code></dt>
       <dd>The macro returns <code>#t</code> if all its arguments are <code>#t</code> and <code>#f</code> otherwise. The exact behavior of the macro is as follows: The test forms are evaluated in sequence from left to right. If a test form evaluates to an object that is not a boolean, then the following test forms are not evaluated and the evaluation of the macro call completes abruptly for a reason of type <code>error</code>. If a test form evaluates to <code>#f</code>, then the following test forms are not evaluated and the macro call evaluates to <code>#f</code>. If all test forms evaluate to <code>#t</code>, then the macro call evaluates to <code>#t</code>. Note that the previous condition is automatically satisfied if there are no test forms.</dd>
     </dl>
-    <pre class="repl">&gt; (and)<br>#t<br><br>&gt; (and #t)<br>#t<br><br>&gt; (and #f)<br>#f<br><br>&gt; (and #t #t)<br>#t<br><br>&gt; (and #t #f)<br>#f<br><br>&gt; (and #f #t)<br>#f<br><br>&gt; (and #f #f)<br>#f</pre>
+    <pre class="repl"><span class="form">&gt; (and)</span><br>#t<br><br><span class="form">&gt; (and #t)</span><br>#t<br><br><span class="form">&gt; (and #f)</span><br>#f<br><br><span class="form">&gt; (and #t #t)</span><br>#t<br><br><span class="form">&gt; (and #t #f)</span><br>#f<br><br><span class="form">&gt; (and #f #t)</span><br>#f<br><br><span class="form">&gt; (and #f #f)</span><br>#f</pre>
     <dl>
       <dt><code>(or $\metavar{test-forms}$)</code></dt>
       <dd>The macro returns <code>#f</code> if all its arguments are <code>#f</code> and <code>#t</code> otherwise. The exact behavior of the macro is as follows: The test forms are evaluated in sequence from left to right. If a test form evaluates to an object that is not a boolean, then the following test forms are not evaluated and the evaluation of the macro call completes abruptly for a reason of type <code>error</code>. If a test form evaluates to <code>#t</code>, then the following test forms are not evaluated and the macro call evaluates to <code>#t</code>. If all test forms evaluate to <code>#f</code>, then the macro call evaluates to <code>#f</code>. Note that the previous condition is automatically satisfied if there are no test forms.</dd>
     </dl>
-    <pre class="repl">&gt; (or)<br>#f<br><br>&gt; (or #t)<br>#t<br><br>&gt; (or #f)<br>#f<br><br>&gt; (or #t #t)<br>#t<br><br>&gt; (or #t #f)<br>#t<br><br>&gt; (or #f #t)<br>#t<br><br>&gt; (or #f #f)<br>#f</pre>
+    <pre class="repl"><span class="form">&gt; (or)</span><br>#f<br><br><span class="form">&gt; (or #t)</span><br>#t<br><br><span class="form">&gt; (or #f)</span><br>#f<br><br><span class="form">&gt; (or #t #t)</span><br>#t<br><br><span class="form">&gt; (or #t #f)</span><br>#t<br><br><span class="form">&gt; (or #f #t)</span><br>#t<br><br><span class="form">&gt; (or #f #f)</span><br>#f</pre>
     <p>The macros <code>and</code> and <code>or</code> stop evaluating the test forms as soon as they can determine that the result of the macro call is definitively true or definitively false. This short-circuiting behavior is possible only because <code>and</code> and <code>or</code> are macros. When a function call is evaluated, all the operand forms are always evaluated (unless the evaluation of the operator form completes abruptly or does not complete, the primary value of the operator form is not a function, or the evaluation of one of the operand forms other than the last one completes abruptly or does not complete).</p>
     <p>Here are two expansions illustrating the implementations of the macros <code>and</code> and <code>or</code>:</p>
     <ul>
@@ -45,22 +44,22 @@
       <dt><code>(+ $\number_1\ldots\number_n$)</code> &DoubleRightArrow; $\number$</dt>
       <dd>If the function is invoked on zero numbers, then the number <code>0</code> is returned. If the function is invoked on one number, then that number is returned. If the function is invoked on more than one number, then the result of adding those numbers from left to right is returned: the second number is added to the first number, then the third number is added to the partial result just computed, &hellip; The function <code>+</code> is a nonprimitive function built on top of the primitive function <code>_+</code>, which must be invoked on exactly two numbers.</dd>
     </dl>
-    <pre class="repl">&gt; (+)<br>0<br><br>&gt; (+ 1)<br>1<br><br>&gt; (+ 1 2)<br>3<br><br>&gt; (+ 1 2 3)<br>6</pre>
+    <pre class="repl"><span class="form">&gt; (+)</span><br>0<br><br><span class="form">&gt; (+ 1)</span><br>1<br><br><span class="form">&gt; (+ 1 2)</span><br>3<br><br><span class="form">&gt; (+ 1 2 3)</span><br>6</pre>
     <dl>
       <dt><code>(- $\number_1\ldots\number_n$)</code> &DoubleRightArrow; $\number$</dt>
       <dd>If the function is invoked on zero numbers, then the invocation completes abruptly for a reason of type <code>error</code>. If the function is invoked on one number, then the opposite of that number is returned. If the function is invoked on more than one number, then the result of subtracting those numbers from left to right is returned: the second number is subtracted from the first number, then the third number is subtracted from the partial result just computed, &hellip; The function <code>-</code> is a nonprimitive function built on top of the primitive function <code>_-</code>, which must be invoked on exactly two numbers.</dd>
     </dl>
-    <pre class="repl">&gt; (-)<br>EvaluatorError: program-error: Expecting at least one number.<br><br>&gt; (- 1)<br>-1<br><br>&gt; (- 0 1)<br>-1<br><br>&gt; (- 0 1 2)<br>-3<br><br>&gt; (- 0 1 2 3)<br>-6</pre>
+    <pre class="repl"><span class="form">&gt; (-)</span><br>EvaluatorError: program-error: Expecting at least one number.<br><br><span class="form">&gt; (- 1)</span><br>-1<br><br><span class="form">&gt; (- 0 1)</span><br>-1<br><br><span class="form">&gt; (- 0 1 2)</span><br>-3<br><br><span class="form">&gt; (- 0 1 2 3)</span><br>-6</pre>
     <dl>
       <dt><code>(* $\number_1\ldots\number_n$)</code> &DoubleRightArrow; $\number$</dt>
       <dd>If the function is invoked on zero numbers, then the number <code>1</code> is returned. If the function is invoked on one number, then that number is returned. If the function is invoked on more than one number, then the result of multiplying those numbers from left to right is returned: the first number is multiplied by the second number, then the partial result just computed is multiplied by the third number, &hellip; The function <code>*</code> is a nonprimitive function built on top of the primitive function <code>_*</code>, which must be invoked on exactly two numbers.</dd>
     </dl>
-    <pre class="repl">&gt; (*)<br>1<br><br>&gt; (* 2)<br>2<br><br>&gt; (* 2 4)<br>8<br><br>&gt; (* 2 4 8)<br>64</pre>
+    <pre class="repl"><span class="form">&gt; (*)</span><br>1<br><br><span class="form">&gt; (* 2)</span><br>2<br><br><span class="form">&gt; (* 2 4)</span><br>8<br><br><span class="form">&gt; (* 2 4 8)</span><br>64</pre>
     <dl>
       <dt><code>(/ $\number_1\ldots\number_n$)</code> &DoubleRightArrow; $\number$</dt>
       <dd>If the function is invoked on zero numbers, then the invocation completes abruptly for a reason of type <code>error</code>. If the function is invoked on one number, then the inverse of that number is returned. If the function is invoked on more than one number, then the result of dividing those numbers from left to right is returned: the first number is divided by the second number, then the partial result just computed is divided by the third number, &hellip; The function <code>/</code> is a nonprimitive function built on top of the primitive function <code>_/</code>, which must be invoked on exactly two numbers.</dd>
     </dl>
-    <pre class="repl">&gt; (/)<br>EvaluatorError: program-error: Expecting at least one number.<br><br>&gt; (/ 2)<br>0.5<br><br>&gt; (/ 1 2)<br>0.5<br><br>&gt; (/ 1 2 4)<br>0.125<br><br>&gt; (/ 1 2 4 8)<br>0.015625</pre>
+    <pre class="repl"><span class="form">&gt; (/)</span><br>EvaluatorError: program-error: Expecting at least one number.<br><br><span class="form">&gt; (/ 2)</span><br>0.5<br><br><span class="form">&gt; (/ 1 2)</span><br>0.5<br><br><span class="form">&gt; (/ 1 2 4)</span><br>0.125<br><br><span class="form">&gt; (/ 1 2 4 8)</span><br>0.015625</pre>
     <h4>Comparison Operators</h4>
     <dl>
       <dt><code>(= $\number_1$ $\number_2$)</code> &DoubleRightArrow; $\boolean$</dt>
@@ -76,43 +75,43 @@
       <dt><code>(&gt;= $\number_1$ $\number_2$)</code> &DoubleRightArrow; $\boolean$</dt>
       <dd>The function returns <code>#t</code> if $\number_1$ is numerically greater than or equal to $\number_2$ and <code>#f</code> otherwise.</dd>
     </dl>
-    <pre class="repl">&gt; (list (= -1 0) (= 0 0) (= 1 0))<br>(#f #t #f)<br><br>&gt; (list (/= -1 0) (/= 0 0) (/= 1 0))<br>(#t #f #t)<br><br>&gt; (list (&lt; -1 0) (&lt; 0 0) (&lt; 1 0))<br>(#t #f #f)<br><br>&gt; (list (&lt;= -1 0) (&lt;= 0 0) (&lt;= 1 0))<br>(#t #t #f)<br><br>&gt; (list (&gt; -1 0) (&gt; 0 0) (&gt; 1 0))<br>(#f #f #t)<br><br>&gt; (list (&gt;= -1 0) (&gt;= 0 0) (&gt;= 1 0))<br>(#f #t #t)</pre>
+    <pre class="repl"><span class="form">&gt; (list (= -1 0) (= 0 0) (= 1 0))</span><br>(#f #t #f)<br><br><span class="form">&gt; (list (/= -1 0) (/= 0 0) (/= 1 0))</span><br>(#t #f #t)<br><br><span class="form">&gt; (list (&lt; -1 0) (&lt; 0 0) (&lt; 1 0))</span><br>(#t #f #f)<br><br><span class="form">&gt; (list (&lt;= -1 0) (&lt;= 0 0) (&lt;= 1 0))</span><br>(#t #t #f)<br><br><span class="form">&gt; (list (&gt; -1 0) (&gt; 0 0) (&gt; 1 0))</span><br>(#f #f #t)<br><br><span class="form">&gt; (list (&gt;= -1 0) (&gt;= 0 0) (&gt;= 1 0))</span><br>(#f #t #t)</pre>
     <p>The names of the comparison operators do not end with a question mark because they traditionally do not (in mathematics and other programming languages).</p>
     <h3>Data Type <code>list</code></h3>
     <dl>
       <dt><code>(list? $\object$)</code> &DoubleRightArrow; $\boolean$</dt>
       <dd>The function returns <code>#t</code> if $\object$ is of type <code>list</code> and <code>#f</code> otherwise.</dd>
     </dl>
-    <pre class="repl">&gt; (list? '())<br>#t<br><br>&gt; (list? '(1 2 3))<br>#t</pre>
+    <pre class="repl"><span class="form">&gt; (list? '())</span><br>#t<br><br><span class="form">&gt; (list? '(1 2 3))</span><br>#t</pre>
     <dl>
       <dt><code>(list $\object_1\ldots\object_n$)</code> &DoubleRightArrow; $\list$</dt>
       <dd>The function collects its arguments into a list: when invoked on the arguments $\object_1,\ldots,\object_n$, the function returns a list whose elements are $\object_1,\ldots,\object_n$.</dd>
     </dl>
-    <pre class="repl">&gt; (list)<br>()<br><br>&gt; (list 1 2 3)<br>(1 2 3)</pre>
+    <pre class="repl"><span class="form">&gt; (list)</span><br>()<br><br><span class="form">&gt; (list 1 2 3)</span><br>(1 2 3)</pre>
     <h3>Data Type <code>empty-list</code></h3>
     <dl>
       <dt><code>(empty-list? $\object$)</code> &DoubleRightArrow; $\boolean$</dt>
       <dd>The function returns <code>#t</code> if $\object$ is of type <code>empty-list</code> and <code>#f</code> otherwise.</dd>
     </dl>
-    <pre class="repl">&gt; (empty-list? '())<br>#t<br><br>&gt; (empty-list? '(1 2 3))<br>#f</pre>
+    <pre class="repl"><span class="form">&gt; (empty-list? '())</span><br>#t<br><br><span class="form">&gt; (empty-list? '(1 2 3))</span><br>#f</pre>
     <h3>Data Type <code>cons</code></h3>
     <dl>
       <dt><code>(cons? $\object$)</code> &DoubleRightArrow; $\boolean$</dt>
       <dd>The function returns <code>#t</code> if $\object$ is of type <code>cons</code> and <code>#f</code> otherwise.</dd>
     </dl>
-    <pre class="repl">&gt; (cons? '())<br>#f<br><br>&gt; (cons? '(1 2 3))<br>#t</pre>
+    <pre class="repl"><span class="form">&gt; (cons? '())</span><br>#f<br><br><span class="form">&gt; (cons? '(1 2 3))</span><br>#t</pre>
     <dl>
       <dt><code>(cons $\object_1$ $\object_2$)</code> &DoubleRightArrow; $\cons$</dt>
       <dd>The function returns a new cons whose first element is $\object_1$ and whose second element is $\object_2$.</dd>
     </dl>
-    <pre class="repl">&gt; (cons 3 '())<br>(3)<br><br>&gt; (cons 2 (cons 3 '()))<br>(2 3)<br><br>&gt; (cons 1 (cons 2 (cons 3 '())))<br>(1 2 3)</pre>
+    <pre class="repl"><span class="form">&gt; (cons 3 '())</span><br>(3)<br><br><span class="form">&gt; (cons 2 (cons 3 '()))</span><br>(2 3)<br><br><span class="form">&gt; (cons 1 (cons 2 (cons 3 '())))</span><br>(1 2 3)</pre>
     <dl>
       <dt><code>(car $\cons$)</code> &DoubleRightArrow; $\object$</dt>
       <dd>The function returns the first element of $\cons$.</dd>
       <dt><code>(cdr $\cons$)</code> &DoubleRightArrow; $\object$</dt>
       <dd>The function returns the second element of $\cons$.</dd>
     </dl>
-    <pre class="repl">&gt; (car '(1 2 3))<br>1<br><br>&gt; (cdr '(1 2 3))<br>(2 3)<br><br>&gt; (car (cdr '(1 2 3)))<br>2<br><br>&gt; (cdr (cdr '(1 2 3)))<br>(3)<br><br>&gt; (car (cdr (cdr '(1 2 3))))<br>3<br><br>&gt; (cdr (cdr (cdr '(1 2 3))))<br>()</pre>
+    <pre class="repl"><span class="form">&gt; (car '(1 2 3))</span><br>1<br><br><span class="form">&gt; (cdr '(1 2 3))</span><br>(2 3)<br><br><span class="form">&gt; (car (cdr '(1 2 3)))</span><br>2<br><br><span class="form">&gt; (cdr (cdr '(1 2 3)))</span><br>(3)<br><br><span class="form">&gt; (car (cdr (cdr '(1 2 3))))</span><br>3<br><br><span class="form">&gt; (cdr (cdr (cdr '(1 2 3))))</span><br>()</pre>
     <h3>Equality Predicates</h3>
     <p>The purpose of an equality predicate is to test the sameness of two objects. An equality predicate returns <code>#t</code> if the two objects are the same and <code>#f</code> otherwise. Because there are multiple notions of sameness, there are multiple equality predicates. The three main equality predicates are <code>eq?</code>, <code>eql?</code>, and <code>equal?</code>.</p>
     <dl>
@@ -278,7 +277,7 @@
       </ul>
     </div>
     <p>Let us consider the following global macro, whose purpose is to evaluate the form with respect to the lexical environment extending the current lexical environment to bind, in the value namespace, the variable to the primary value of the value form:</p>
-    <pre class="repl">&gt; (mdef simple-vlet (variable value-form form)<br>    (list (list '_vlambda (list variable) form) value-form))<br>simple-vlet<br><br>&gt; (simple-vlet x 1 (+ x 2))<br>3<br><br>&gt; (simple-vlet x 1 (simple-vlet y 2 (+ x y)))<br>3</pre>
+    <pre class="repl"><span class="form">&gt; (mdef simple-vlet (variable value-form form)<br>    (list (list '_vlambda (list variable) form) value-form))</span><br>simple-vlet<br><br><span class="form">&gt; (simple-vlet x 1 (+ x 2))</span><br>3<br><br><span class="form">&gt; (simple-vlet x 1 (simple-vlet y 2 (+ x y)))</span><br>3</pre>
     <p>Here is an evaluation trace of the evaluation of the top-level form <code>(simple-vlet x 1 (+ x 2))</code>:</p>
     <div class="trace">
       <ul>
@@ -375,9 +374,9 @@
       </ul>
     </div>
     <p>When debugging a macro, it is often useful to examine some expansions generated by the macro. The expansion of the macro call <code>($\metavar{macro-operator}$ $\metavar{macro-operand}_1\ldots\metavar{macro-operand}_n$)</code> can easily be obtained by evaluating the plain function call <code>((fref $\metavar{macro-operator}$) $\code{'}\metavar{macro-operand}_1\ldots\code{'}\metavar{macro-operand}_n$)</code>:</p>
-    <pre class="repl">&gt; ((fref simple-vlet) 'x '1 '(+ x 2))<br>((_vlambda (x) (+ x 2)) 1)<br><br>&gt; ((fref simple-vlet) 'x '1 '(simple-vlet y 2 (+ x y)))<br>((_vlambda (x) (simple-vlet y 2 (+ x y))) 1)<br><br>&gt; ((fref simple-vlet) 'y '2 '(+ x y))<br>((_vlambda (y) (+ x y)) 2)<br><br>&gt; ((fref simple-vlet) 'x '1 ((fref simple-vlet) 'y '2 '(+ x y)))<br>((_vlambda (x) ((_vlambda (y) (+ x y)) 2)) 1)</pre>
+    <pre class="repl"><span class="form">&gt; ((fref simple-vlet) 'x '1 '(+ x 2))</span><br>((_vlambda (x) (+ x 2)) 1)<br><br><span class="form">&gt; ((fref simple-vlet) 'x '1 '(simple-vlet y 2 (+ x y)))</span><br>((_vlambda (x) (simple-vlet y 2 (+ x y))) 1)<br><br><span class="form">&gt; ((fref simple-vlet) 'y '2 '(+ x y))</span><br>((_vlambda (y) (+ x y)) 2)<br><br><span class="form">&gt; ((fref simple-vlet) 'x '1 ((fref simple-vlet) 'y '2 '(+ x y)))</span><br>((_vlambda (x) ((_vlambda (y) (+ x y)) 2)) 1)</pre>
     <p>Let us consider the following global function, which returns the absolute value of its argument:</p>
-    <pre class="repl">&gt; (fdef abs (x)<br>    (if (&gt;= x 0) x (- x)))<br>abs<br><br>&gt; (abs 1)<br>1<br><br>&gt; (abs -1)<br>1</pre>
+    <pre class="repl"><span class="form">&gt; (fdef abs (x)<br>    (if (&gt;= x 0) x (- x)))</span><br>abs<br><br><span class="form">&gt; (abs 1)</span><br>1<br><br><span class="form">&gt; (abs -1)</span><br>1</pre>
     <p>Here is an evaluation trace of the evaluation of the top-level form <code>(abs 1)</code>:</p>
     <div class="trace">
       <ul>
@@ -455,7 +454,7 @@
       </ul>
     </div>
     <p>Let us consider the following global functions:</p>
-    <pre class="repl">&gt; (fdef sum-of-squares (x y)<br>    (+ (square x) (square y)))<br>sum-of-squares<br><br>&gt; (fdef square (x)<br>    (* x x))<br>square<br><br>&gt; (sum-of-squares 3 4)<br>25</pre>
+    <pre class="repl"><span class="form">&gt; (fdef sum-of-squares (x y)<br>    (+ (square x) (square y)))</span><br>sum-of-squares<br><br><span class="form">&gt; (fdef square (x)<br>    (* x x))</span><br>square<br><br><span class="form">&gt; (sum-of-squares 3 4)</span><br>25</pre>
     <p>Here is an invocation trace of the evaluation of the form <code>(sum-of-squares 3 4)</code>:</p>
     <div class="trace">
       <ul>
@@ -510,7 +509,7 @@
       <tr><td>$1$</td><td>$1$</td><td>$2$</td><td>$6$</td><td>$24$</td><td>$120$</td><td>$720$</td><td>$5040$</td><td>$40320$</td><td>$362880$</td><td>$3628800$</td></tr>
     </table>
     <p>The values of the factorial function can be computed by the global function <code>fact</code>, which is a direct translation of the recurrence relation:</p>
-    <pre class="repl">&gt; (fdef fact (n)<br>    (if (= n 0) 1 (* n (fact (- n 1)))))<br>fact<br><br>&gt; (fact 10)<br>3628800</pre>
+    <pre class="repl"><span class="form">&gt; (fdef fact (n)<br>    (if (= n 0) 1 (* n (fact (- n 1)))))</span><br>fact<br><br><span class="form">&gt; (fact 10)</span><br>3628800</pre>
     <p>The global function <code>fact</code> contains one recursive function call, which is not in tail position.</p>
     <p>Here is an invocation trace of the evaluation of the form <code>(fact 6)</code>:</p>
     <div class="trace">
@@ -567,7 +566,7 @@
     </ol>
     <p>The factorial is computed during the contraction phase by adding factors to a running product. The running product is initialized to the number <code>1</code> by the innermost invocation and the whole product is equal to $6\times(5\times(4\times(3\times(2\times(1\times1)))))$.</p>
     <p>The values of the factorial function can also be computed by the global function <code>fact-iter</code>:</p>
-    <pre class="repl">&gt; (fdef fact-iter (n)<br>    (fact-iter/internal n 1))<br>fact-iter<br><br>&gt; (fdef fact-iter/internal (n acc)<br>    (if (= n 0) acc (fact-iter/internal (- n 1) (* n acc))))<br>fact-iter/internal<br><br>&gt; (fact-iter 10)<br>3628800</pre>
+    <pre class="repl"><span class="form">&gt; (fdef fact-iter (n)<br>    (fact-iter/internal n 1))</span><br>fact-iter<br><br><span class="form">&gt; (fdef fact-iter/internal (n acc)<br>    (if (= n 0) acc (fact-iter/internal (- n 1) (* n acc))))</span><br>fact-iter/internal<br><br><span class="form">&gt; (fact-iter 10)</span><br>3628800</pre>
     <p>The bulk of the work is done by the auxiliary global function <code>fact-iter/internal</code>, which contains one recursive function call. The call to <code>fact-iter/internal</code> in <code>fact-iter</code> and the recursive function call in <code>fact-iter/internal</code> are both in tail position.</p>
     <p>Here is an invocation trace of the evaluation of the form <code>(fact-iter 6)</code>:</p>
     <div class="trace">
@@ -639,11 +638,11 @@
     </ul>
     <p>Here are the values of the Fibonacci sequence for $n$ varying from $0$ to $10$:</p>
     <table class="plain">
-      <tr><td>$F_0$<td>$F_1$<td>$F_2$<td>$F_3$<td>$F_4$<td>$F_5$<td>$F_6$<td>$F_7$<td>$F_8$<td>$F_9$<td>$F_{10}$</td></tr>
+      <tr><td>$F_0$</td><td>$F_1$</td><td>$F_2$</td><td>$F_3$</td><td>$F_4$</td><td>$F_5$</td><td>$F_6$</td><td>$F_7$</td><td>$F_8$</td><td>$F_9$</td><td>$F_{10}$</td></tr>
       <tr><td>$0$</td><td>$1$</td><td>$1$</td><td>$2$</td><td>$3$</td><td>$5$</td><td>$8$</td><td>$13$</td><td>$21$</td><td>$34$</td><td>$55$</td></tr>
     </table>
     <p>The values of the Fibonacci sequence can be computed by the global function <code>fib</code>, which is a direct translation of the recurrence relation:</p>
-    <pre class="repl">&gt; (fdef fib (n)<br>    (if (= n 0)<br>        0<br>      (if (= n 1)<br>          1<br>        (+ (fib (- n 1)) (fib (- n 2))))))<br>fib<br><br>&gt; (fib 10)<br>55</pre>
+    <pre class="repl"><span class="form">&gt; (fdef fib (n)<br>    (if (= n 0)<br>        0<br>      (if (= n 1)<br>          1<br>        (+ (fib (- n 1)) (fib (- n 2))))))</span><br>fib<br><br><span class="form">&gt; (fib 10)</span><br>55</pre>
     <p>The global function <code>fib</code> contains two recursive function calls, which are not in tail position.</p>
     <p>Here is an invocation trace of the evaluation of the form <code>(fib 6)</code>:</p>
     <div class="trace">
@@ -807,7 +806,7 @@
       <li>One invocation evaluating the body of <code>fib</code> with respect to a lexical environment binding, in the value namespace, the variable <code>n</code> to the number <code>0</code>. That invocation directly returns the number <code>0</code> as its value without any further recursive invocation of <code>fib</code>.</li>
     </ol>
     <p>The values of the Fibonacci sequence can also be computed by the global function <code>fib-iter</code>:</p>
-    <pre class="repl">&gt; (fdef fib-iter (n)<br>    (fib-iter/internal n 0 1))<br>fib-iter<br><br>&gt; (fdef fib-iter/internal (n a b)<br>    (if (= n 0)<br>        a<br>      (if (= n 1)<br>          b<br>        (fib-iter/internal (- n 1) b (+ a b)))))<br>fib-iter/internal<br><br>&gt; (fib-iter 10)<br>55</pre>
+    <pre class="repl"><span class="form">&gt; (fdef fib-iter (n)<br>    (fib-iter/internal n 0 1))</span><br>fib-iter<br><br><span class="form">&gt; (fdef fib-iter/internal (n a b)<br>    (if (= n 0)<br>        a<br>      (if (= n 1)<br>          b<br>        (fib-iter/internal (- n 1) b (+ a b)))))</span><br>fib-iter/internal<br><br><span class="form">&gt; (fib-iter 10)</span><br>55</pre>
     <p>The bulk of the work is done by the auxiliary global function <code>fib-iter/internal</code>, which contains one recursive function call. The call to <code>fib-iter/internal</code> in <code>fib-iter</code> and the recursive function call in <code>fib-iter/internal</code> are both in tail position.</p>
     <p>Whereas the global function <code>fib</code> computes the Fibonacci sequence top-down in a branching process that repeats the computation of some Fibonacci numbers, the global function <code>fib-iter</code> computes the Fibonacci sequence bottom-up in a linear process that does not repeat the computation of any Fibonacci numbers:</p>
     <ul>

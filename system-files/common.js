@@ -5,17 +5,55 @@
 /* Event Handlers */
 /******************/
 
-if (windowId !== -1) {
-  window.addEventListener('focus', event => {
-    window.parent.dispatchEvent(new CustomEvent('iframeFocus', {detail: windowId}));
-  });
-  window.addEventListener('keydown', event => {
-    if (event.ctrlKey && (event.altKey || event.metaKey)) {
-      window.parent.dispatchEvent(new CustomEvent('iframeKeyDown', {detail: event}));
-      event.preventDefault();
+window.addEventListener('load', () => {
+  const formElements = document.getElementsByClassName('form');
+  for (const formElement of formElements) {
+    if (formElement.nodeName === 'SPAN') {
+      formElement.addEventListener('mouseenter', (event) => {
+        event.target.classList.add('selected');
+      });
+      formElement.addEventListener('mouseleave', (event) => {
+        event.target.classList.remove('selected');
+      });
+      formElement.addEventListener('click', (event) => {
+        let form = event.target.innerText;
+        if (form.startsWith('> ')) {
+          form = form.substring(2);
+        }
+        if (form.endsWith('\u23CE')) {
+          form = form.substring(0, form.length - 1);
+        }
+        navigator.clipboard.writeText(form);
+      });
     }
-  });
-}
+  }
+});
+
+window.addEventListener('focus', () => {
+  window.parent.dispatchEvent(new CustomEvent('selectWindow', {detail: {windowId: parseInt(window.frameElement.id.substring(6)), focus: false}}));
+});
+
+const mac = navigator.platform.startsWith("Mac");
+
+const hotkeys = [
+  {ctrl: !mac, shift: false, alt: false, meta: mac, key: 's'},
+  {ctrl: true, shift: false, alt: !mac, meta: mac, key: 'h'},
+  {ctrl: true, shift: false, alt: !mac, meta: mac, key: 'e'},
+  {ctrl: true, shift: false, alt: !mac, meta: mac, key: 'l'},
+  {ctrl: true, shift: false, alt: !mac, meta: mac, key: 'ArrowLeft'},
+  {ctrl: true, shift: false, alt: !mac, meta: mac, key: 'ArrowRight'},
+  {ctrl: true, shift: false, alt: !mac, meta: mac, key: 'm'}
+];
+
+window.addEventListener('keydown', event => {
+  for (const {key, ctrl, shift, alt, meta} of hotkeys) {
+    if (event.key === key && event.ctrlKey === ctrl && event.shiftKey === shift && event.altKey === alt && event.metaKey === meta) {
+      window.parent.dispatchEvent(new CustomEvent('iframeKeydown', {detail: event}));
+      event.preventDefault();
+      break;
+    }
+  }
+});
 
 /***********/
 /* MathJax */

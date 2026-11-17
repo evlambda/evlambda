@@ -6,11 +6,14 @@ import {fixupPluginRules} from '@eslint/compat';
 import babelParser from '@babel/eslint-parser';
 import babelPlugin from '@babel/eslint-plugin';
 import reactHooks from 'eslint-plugin-react-hooks';
+import stylistic from '@stylistic/eslint-plugin';
 
 export default defineConfig([
   globalIgnores([
     'src/lezer/evlambda.js',
-    'src/lezer/evlambda.terms.js'
+    'src/lezer/evlambda.terms.js',
+    'src/lezer/evlistener.js',
+    'src/lezer/evlistener.terms.js'
   ]),
   {
     files: [
@@ -21,12 +24,16 @@ export default defineConfig([
     },
     plugins: {
       babel: babelPlugin,
-      'react-hooks': fixupPluginRules(reactHooks)
+      'react-hooks': fixupPluginRules(reactHooks),
+      '@stylistic': stylistic
     },
     rules: {
-      'quotes': ['error', 'single'],
       'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/exhaustive-deps': 'error'
+      'react-hooks/exhaustive-deps': 'error',
+      '@stylistic/arrow-parens': ['error', 'as-needed'],
+      '@stylistic/comma-dangle': ['error', 'never'],
+      '@stylistic/quotes': ['error', 'single'],
+      '@stylistic/semi': ['error', 'always']
     }
   }
 ]);

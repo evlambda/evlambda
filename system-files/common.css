@@ -1,9 +1,124 @@
 /* SPDX-FileCopyrightText: Copyright (c) 2024-2026 Raphaël Van Dyck */
 /* SPDX-License-Identifier: BSD-3-Clause */
 
+/* https://github.com/codemirror/theme-one-dark/blob/main/src/one-dark.ts */
+:root {
+  --one-dark-chalky: #E5C07B;
+  --one-dark-coral: #E06C75;
+  --one-dark-cyan: #56B6C2;
+  --one-dark-invalid: #FFFFFF;
+  --one-dark-ivory: #ABB2BF;
+  --one-dark-stone: #7D8799;
+  --one-dark-malibu: #61AFEF;
+  --one-dark-sage: #98C379;
+  --one-dark-whiskey: #D19A66;
+  --one-dark-violet: #C678DD;
+  --one-dark-dark-background: #21252B;
+  --one-dark-highlight-background: #2C313A;
+  --one-dark-background: #282C34;
+  --one-dark-tooltip-background: #353A42;
+  --one-dark-selection: #3E4451;
+  --one-dark-cursor: #528BFF;
+}
+
+:root {
+  --light-mode-background: hsl(0, 0%, 100%);
+  --light-mode-on-background: hsl(0, 0%, 0%);
+  --light-mode-bar-background: hsl(0, 0%, 95%);
+  --light-mode-on-bar-background: hsl(0, 0%, 0%);
+  --light-mode-low-emphasis: hsl(0, 0%, 90%);
+  --light-mode-on-low-emphasis: hsl(0, 0%, 0%);
+  --light-mode-medium-emphasis: hsl(0, 0%, 85%);
+  --light-mode-on-medium-emphasis: hsl(0, 0%, 0%);
+  --light-mode-high-emphasis: hsl(0, 0%, 80%);
+  --light-mode-on-high-emphasis: hsl(0, 0%, 0%);
+}
+
+:root {
+  --dark-mode-background: hsl(220, 13%, 18%);
+  --dark-mode-on-background: hsl(219, 14%, 71%);
+  --dark-mode-bar-background: hsl(220, 13%, 25%);
+  --dark-mode-on-bar-background: hsl(219, 14%, 67%);
+  --dark-mode-low-emphasis: hsl(220, 13%, 30%);
+  --dark-mode-on-low-emphasis: hsl(219, 14%, 73%);
+  --dark-mode-medium-emphasis: hsl(220, 13%, 35%);
+  --dark-mode-on-medium-emphasis: hsl(219, 14%, 80%);
+  --dark-mode-high-emphasis: hsl(220, 13%, 40%);
+  --dark-mode-on-high-emphasis: hsl(219, 14%, 88%);
+}
+
+/**************/
+/* LIGHT MODE */
+/**************/
+
+html.light {
+  background-color: var(--light-mode-background);
+  color: var(--light-mode-on-background);
+  scrollbar-color: var(--light-mode-high-emphasis) var(--light-mode-bar-background);
+}
+
+html.light .bg {
+  background-color: var(--light-mode-medium-emphasis);
+  color: var(--light-mode-on-medium-emphasis);
+}
+
+html.light pre.repl {
+  background-color: var(--light-mode-medium-emphasis);
+  color: var(--light-mode-on-medium-emphasis);
+}
+
+html.light a:link {
+  color: LinkText;
+}
+
+html.light a:visited {
+  color: VisitedText;
+}
+
+html.light ::selection, html.light span.form.selected {
+  background-color: Highlight;
+  color: HighlightText;
+}
+
+/*************/
+/* DARK MODE */
+/*************/
+
+html.dark {
+  background-color: var(--dark-mode-background);
+  color: var(--dark-mode-on-background);
+  scrollbar-color: var(--dark-mode-high-emphasis) var(--dark-mode-bar-background);
+}
+
+html.dark .bg {
+  background-color: var(--dark-mode-medium-emphasis);
+  color: var(--dark-mode-on-medium-emphasis);
+}
+
+html.dark pre.repl {
+  background-color: var(--dark-mode-medium-emphasis);
+  color: var(--dark-mode-on-medium-emphasis);
+}
+
+html.dark a:link {
+  color: var(--one-dark-cursor);
+}
+
+html.dark a:visited {
+  color: var(--one-dark-violet);
+}
+
+html.dark ::selection, html.dark span.form.selected {
+  background-color: var(--one-dark-selection);
+  color: var(--one-dark-ivory);
+}
+
+/********/
+/* MAIN */
+/********/
+
 html {
   font-family: Arial, sans-serif;
-  font-size: 14pt;
   line-height: 1.4;
 }
 
@@ -65,10 +180,6 @@ h6:before {
   content: counter(h2counter) "." counter(h3counter) "." counter(h4counter) "." counter(h5counter) "." counter(h6counter) ". ";
 }
 
-.bg {
-  background-color: lightgray;
-}
-
 .strike {
   text-decoration: line-through;
 }
@@ -78,7 +189,10 @@ pre.repl {
   border-radius: 10px;
   padding: 10px;
   width: 800px;
-  background-color: lightgray;
+}
+
+span.form {
+  display: inline-block;
 }
 
 div.trace ul {

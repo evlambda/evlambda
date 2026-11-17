@@ -19,8 +19,10 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const port = Number.parseInt(EVLAMBDA_PORT);
 
+app.use('/images', express.static(path.join(__dirname, 'images')));
+
 app.use('/ide', express.static(path.join(__dirname, 'ide'), {
-  setHeaders: (res) => {
+  setHeaders: res => {
     res.set({
       // security requirements to use SharedArrayBuffer
       'Cross-Origin-Opener-Policy': 'same-origin',

@@ -1,41 +1,64 @@
 // SPDX-FileCopyrightText: Copyright (c) 2024-2026 Raphaël Van Dyck
 // SPDX-License-Identifier: BSD-3-Clause
 
-import React from 'react';
-
-import * as Menubar from '@radix-ui/react-menubar';
-import * as Toolbar from '@radix-ui/react-toolbar';
-import * as Dialog from '@radix-ui/react-dialog';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef
+} from 'react';
 
 import {
-  DotFilledIcon
-} from '@radix-ui/react-icons';
+  formatForDisplay
+} from '@tanstack/react-hotkeys';
 
-import './styles.scss';
+import {
+  styled
+} from '@mui/system';
 
-/**************/
-/* TextButton */
-/**************/
+import {
+  default as Box
+} from '@mui/system/Box';
 
-export function TextButton({onClick, children}) {
+import {
+  Check as CheckIcon
+} from '@mui/icons-material';
+
+import {
+  Button as BUIButton
+} from '@base-ui/react/button';
+
+import {
+  Menubar as BUIMenubar
+} from '@base-ui/react/menubar';
+
+import {
+  Menu as BUIMenu
+} from '@base-ui/react/menu';
+
+import {
+  Dialog as BUIDialog
+} from '@base-ui/react/dialog';
+
+import {
+  actions
+} from './state.js';
+
+/**********/
+/* Button */
+/**********/
+
+const StyledBUIButton = styled(BUIButton)(({theme, type}) => ({
+  border: `1px solid ${theme.palette.border}`,
+  padding: '3px 5px',
+  backgroundColor: type === 'submit' ? theme.palette.highEmphasis : theme.palette.lowEmphasis,
+  color: type === 'submit' ? theme.palette.onHighEmphasis : theme.palette.onLowEmphasis
+}));
+
+export function Button({children, ...otherProps}) {
   return (
-    <button className="textButton"
-            onClick={onClick}>
+    <StyledBUIButton {...otherProps}>
       {children}
-    </button>
-  );
-}
-
-/****************/
-/* FilledButton */
-/****************/
-
-export function FilledButton({onClick, children}) {
-  return (
-    <button className="filledButton"
-            onClick={onClick}>
-      {children}
-    </button>
+    </StyledBUIButton>
   );
 }
 
@@ -43,251 +66,190 @@ export function FilledButton({onClick, children}) {
 /* Menubar */
 /***********/
 
-export function MenubarRoot({value, onValueChange, children}) {
+const StyledBUIMenubar = styled(BUIMenubar)(({theme}) => ({
+  padding: '3px',
+  backgroundColor: theme.palette.barBackground,
+  display: 'flex',
+  flexDirection: 'row',
+  gap: '10px'
+}));
+
+export function Menubar({children}) {
   return (
-    <Menubar.Root className="menubarRoot"
-                  value={value}
-                  onValueChange={onValueChange}>
+    <StyledBUIMenubar>
       {children}
-    </Menubar.Root>
+    </StyledBUIMenubar>
   );
 }
 
-export function MenubarMenu({trigger, hidden = false, children}) {
-  return (
-    <Menubar.Menu>
-      <Menubar.Trigger className="menubarTrigger">
-        {trigger}
-      </Menubar.Trigger>
-      <Menubar.Portal>
-        <Menubar.Content className="menubarContent"
-                         hidden={hidden}
-                         onCloseAutoFocus={event => event.preventDefault()}>
-          {children}
-        </Menubar.Content>
-      </Menubar.Portal>
-    </Menubar.Menu>
-  );
-}
-
-export function MenubarItem({inset = false, disabled = false, onSelect, children}) {
-  return (
-    <Menubar.Item className={inset ? 'menubarItem inset' : 'menubarItem'}
-                  disabled={disabled}
-                  onSelect={onSelect}>
-      {children}
-    </Menubar.Item>
-  );
-}
-
-export function MenubarDialog({open, onOpenChange, inset = false, disabled = false, onClose, title, children}) {
-  const focusDialogDefaultButton = event => {
-    event.currentTarget.querySelector('button.dialogButton.default').focus();
-    event.preventDefault();
-  };
-  return (
-    <Dialog.Root open={open}
-                 onOpenChange={x => onOpenChange(x && !disabled)}>
-      <Dialog.Trigger asChild>
-        <Menubar.Item className={inset ? 'menubarItem inset' : 'menubarItem'}
-                      disabled={disabled}
-                      onSelect={event => event.preventDefault()}>
-          {title}
-        </Menubar.Item>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="dialogOverlay"/>
-        <Dialog.Content className="dialogContent"
-                        onOpenAutoFocus={focusDialogDefaultButton}
-                        onEscapeKeyDown={onClose}
-                        onInteractOutside={onClose}>
-          <Dialog.Title className="dialogTitle">
-            {title}
-          </Dialog.Title>
-          {children}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
-export function MenubarRadioGroup({value, children}) {
-  return (
-    <Menubar.RadioGroup value={value}>
-      {children}
-    </Menubar.RadioGroup>
-  );
-}
-
-export function MenubarRadioItem({value, disabled = false, onSelect, children}) {
-  return (
-    <Menubar.RadioItem className="menubarItem inset"
-                       value={value}
-                       disabled={disabled}
-                       onSelect={onSelect}>
-      <Menubar.ItemIndicator className="menubarItemIndicator">
-        <DotFilledIcon/>
-      </Menubar.ItemIndicator>
-      {children}
-    </Menubar.RadioItem>
-  );
-}
-
-export function MenubarRightSlot({children}) {
-  return (
-    <div className="menubarRightSlot">
-      {children}
-    </div>
-  );
-}
-
-export function MenubarSeparator() {
-  return (
-    <Menubar.Separator className="menubarSeparator"/>
-  );
-}
-
-/***********/
-/* Infobar */
-/***********/
-
-export function InfobarRoot({children}) {
-  return (
-    <div className="infobarRoot">
-      {children}
-    </div>
-  );
-}
-
-export function InfobarItem({children}) {
-  return (
-    <div className="infobarItem">
-      {children}
-    </div>
-  );
-}
-
-/**********/
-/* Window */
-/**********/
-
-export function TilingWindow({onFocus, sectionRectangle, position, children}) {
-  if (sectionRectangle === null) {
-    return null;
+const StyledBUIMenuTrigger = styled(BUIMenu.Trigger)(({theme}) => ({
+  flex: '0 0 auto',
+  outline: 'none',
+  padding: '0 5px',
+  backgroundColor: theme.palette.barBackground,
+  color: theme.palette.onBarBackground,
+  '&:hover': {
+    backgroundColor: theme.palette.highEmphasis,
+    color: theme.palette.onHighEmphasis
   }
-  const style = position === null ? {display: 'none'} : windowRectangle(sectionRectangle, position);
-  return (
-    <div className="tilingWindow"
-         onFocus={onFocus}
-         style={style}>
-      {children}
-    </div>
-  );
-}
+}));
 
-function windowRectangle(sectionRectangle, position) {
-  let top = 1; // top 1px border
-  let left = 0;
-  let width = sectionRectangle.width;
-  let height = sectionRectangle.height - 2; // top and bottom 1px border
-  for (const char of position) {
-    switch (char) {
-      case 'T':
-        height = (height - 1) / 2;
-        break;
-      case 'B':
-        top = top + (height - 1) / 2 + 1;
-        height = (height - 1) / 2;
-        break;
-      case 'L':
-        width = (width - 1) / 2;
-        break;
-      case 'R':
-        left = left + (width - 1) / 2 + 1;
-        width = (width - 1) / 2;
-        break;
+const StyledBUIMenuPopup = styled(BUIMenu.Popup)(({theme}) => ({
+  outline: 'none',
+  boxShadow: `0 0 0 1px ${theme.palette.border}`,
+  padding: '3px',
+  backgroundColor: theme.palette.background
+}));
+
+export function Menu({state, trigger, children}) {
+  function onOpenChange(open, eventDetails) {
+    //console.log(`${Date.now()} ${open} ${eventDetails.reason}`);
+    if (!open && !['list-navigation', 'sibling-open'].includes(eventDetails.reason)) {
+      // give the focus back to the selected window
+      const element = document.getElementById('window' + state.selectedWindowId);
+      if (element) {
+        element.focus();
+      }
     }
   }
-  return {top: top, left: left, width: width, height: height};
-}
-
-export function FillingWindow({onFocus, children}) {
   return (
-    <div className="fillingWindow"
-         onFocus={onFocus}>
-      {children}
-    </div>
+    <BUIMenu.Root onOpenChange={onOpenChange}>
+      <StyledBUIMenuTrigger>
+        {trigger}
+      </StyledBUIMenuTrigger>
+      <BUIMenu.Portal>
+        <BUIMenu.Positioner>
+          <StyledBUIMenuPopup>
+            {children}
+          </StyledBUIMenuPopup>
+        </BUIMenu.Positioner>
+      </BUIMenu.Portal>
+    </BUIMenu.Root>
   );
 }
 
-export function WindowToolbar({children}) {
+const StyledBUIMenuItem = styled(BUIMenu.Item)(({theme}) => ({
+  outline: 'none',
+  padding: '3px 5px',
+  backgroundColor: theme.palette.background,
+  color: theme.palette.onBackground,
+  '&[data-highlighted]': {
+    backgroundColor: theme.palette.highEmphasis,
+    color: theme.palette.onHighEmphasis
+  },
+  '&[data-disabled]': {
+    backgroundColor: theme.palette.background,
+    color: theme.palette.disabled
+  },
+  display: 'flex',
+  flexDirection: 'row'
+}));
+
+export function MenuItem({disabled, hint, onClick, children}) {
   return (
-    <div className="windowToolbar">
-      {children}
-    </div>
+    <StyledBUIMenuItem disabled={disabled} onClick={onClick} closeOnClick={true}>
+      <Box>
+        {children}
+      </Box>
+      {hint &&
+       <Box
+         sx={{
+           marginLeft: 'auto',
+           paddingLeft: '20px'
+         }}
+       >
+         {hint}
+       </Box>
+      }
+    </StyledBUIMenuItem>
   );
 }
 
-export function WindowContentsArea({children}) {
+export function MenuActionItem({state, dispatch, actionType, actionRef, onClick, children}) {
+  const {init, exec, shortcut} = actions[actionType];
+  const action = init(state);
+  if (actionRef) {
+    actionRef.current = action;
+  }
+  const disabled = action === null;
+  const hint = shortcut && formatForDisplay(shortcut);
+  const onClick2 = onClick || (() => exec(dispatch, action));
   return (
-    <div className="windowContentsArea">
+    <MenuItem disabled={disabled} hint={hint} onClick={onClick2}>
       {children}
-    </div>
+    </MenuItem>
   );
 }
 
-export function WindowStatusbar({children}) {
+export function MenuRadioGroup({value, onValueChange, children}) {
   return (
-    <div className="windowStatusbar">
+    <BUIMenu.RadioGroup value={value} onValueChange={onValueChange}>
       {children}
-    </div>
+    </BUIMenu.RadioGroup>
   );
 }
 
-/***********/
-/* Toolbar */
-/***********/
+const StyledBUIMenuRadioItem = styled(BUIMenu.RadioItem)(({theme}) => ({
+  outline: 'none',
+  padding: '3px 5px',
+  backgroundColor: theme.palette.background,
+  color: theme.palette.onBackground,
+  '&[data-highlighted]': {
+    backgroundColor: theme.palette.highEmphasis,
+    color: theme.palette.onHighEmphasis
+  },
+  '&[data-disabled]': {
+    backgroundColor: theme.palette.background,
+    color: theme.palette.disabled
+  },
+  display: 'grid',
+  gridTemplateColumns: '16px 1fr',
+  gap: '5px'
+}));
 
-export function ToolbarRoot({dataSelected, children}) {
+export function MenuRadioItem({disabled, value, children}) {
   return (
-    <Toolbar.Root className="toolbarRoot"
-                  data-selected={dataSelected}>
-      {children}
-    </Toolbar.Root>
+    <StyledBUIMenuRadioItem disabled={disabled} value={value} closeOnClick={true}>
+      <BUIMenu.RadioItemIndicator sx={{gridColumnStart: 1}}>
+        <CheckIcon sx={{fontSize: '16px'}}/>
+      </BUIMenu.RadioItemIndicator>
+      <Box sx={{gridColumnStart: 2}}>
+        {children}
+      </Box>
+    </StyledBUIMenuRadioItem>
   );
 }
 
-export function ToolbarButton({onClick, children}) {
+const StyledBUIMenuLinkItem = styled(BUIMenu.LinkItem)(({theme}) => ({
+  display: 'block',
+  outline: 'none',
+  padding: '3px 5px',
+  backgroundColor: theme.palette.background,
+  color: theme.palette.onBackground,
+  '&[data-highlighted]': {
+    backgroundColor: theme.palette.highEmphasis,
+    color: theme.palette.onHighEmphasis
+  },
+  textDecoration: 'none'
+}));
+
+export function MenuLinkItem({href, children}) {
   return (
-    <Toolbar.Button className="toolbarButton"
-                    onClick={onClick}>
+    <StyledBUIMenuLinkItem href={href} target="_blank" closeOnClick={true}>
       {children}
-    </Toolbar.Button>
+    </StyledBUIMenuLinkItem>
   );
 }
 
-/****************/
-/* ContentsArea */
-/****************/
+const StyledBUIMenuSeparator = styled(BUIMenu.Separator)(({theme}) => ({
+  margin: '4px 0',
+  height: '1px',
+  backgroundColor: theme.palette.divider
+}));
 
-export function ContentsAreaRoot({children}) {
+export function MenuSeparator() {
   return (
-    <div className="contentsAreaRoot">
-      {children}
-    </div>
-  );
-}
-
-/*************/
-/* Statusbar */
-/*************/
-
-export function StatusbarRoot({dataSelected, children}) {
-  return (
-    <div className="statusbarRoot"
-         data-selected={dataSelected}>
-      {children}
-    </div>
+    <StyledBUIMenuSeparator/>
   );
 }
 
@@ -295,63 +257,183 @@ export function StatusbarRoot({dataSelected, children}) {
 /* Dialog */
 /**********/
 
+const StyledBUIDialogBackdrop = styled(BUIDialog.Backdrop)(({theme}) => ({
+  position: 'fixed',
+  inset: 0,
+  backgroundColor: theme.palette.scrim
+}));
+
+const StyledBUIDialogPopup = styled(BUIDialog.Popup)(({theme}) => ({
+  position: 'fixed',
+  top: '50%',
+  left: '50%',
+  transform: 'translate(-50%,-50%)',
+  padding: '1em',
+  backgroundColor: theme.palette.background,
+  color: theme.palette.onBackground
+}));
+
+export function Dialog({open, onOpenChange, initialFocus, children}) {
+  return (
+    <BUIDialog.Root open={open} onOpenChange={onOpenChange}>
+      <BUIDialog.Portal>
+        <StyledBUIDialogBackdrop/>
+        <StyledBUIDialogPopup initialFocus={initialFocus}>
+          {children}
+        </StyledBUIDialogPopup>
+      </BUIDialog.Portal>
+    </BUIDialog.Root>
+  );
+}
+
+export function DialogTitle({children}) {
+  return (
+    <BUIDialog.Title>
+      {children}
+    </BUIDialog.Title>
+  );
+}
+
+export function DialogDescription({children}) {
+  return (
+    <BUIDialog.Description>
+      {children}
+    </BUIDialog.Description>
+  );
+}
+
 export function DialogButtons({children}) {
   return (
-    <div className="dialogButtons">
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'row',
+        justifyContent: 'end',
+        gap: '10px'
+      }}
+    >
       {children}
-    </div>
+    </Box>
   );
 }
 
-export function DialogButton({onClick, children}) {
+export function DialogButton({children, ...otherProps}) {
   return (
-    <Dialog.Close asChild>
-      <button className="dialogButton"
-              onClick={onClick}>
-        {children}
-      </button>
-    </Dialog.Close>
+    <Button
+      {...otherProps}
+      sx={{
+        flex: '0 0 auto'
+      }}
+    >
+      {children}
+    </Button>
   );
 }
 
-export function DialogDefaultButton({onClick, children}) {
+/***********/
+/* Infobar */
+/***********/
+
+const StyledInfobarRoot = styled('div')(({theme}) => ({
+  padding: '3px',
+  backgroundColor: theme.palette.barBackground,
+  display: 'flex',
+  flexDirection: 'row',
+  gap: '10px'
+}));
+
+export function Infobar({children}) {
   return (
-    <Dialog.Close asChild>
-      <button className="dialogButton default"
-              onClick={onClick}>
-        {children}
-      </button>
-    </Dialog.Close>
+    <StyledInfobarRoot>
+      {children}
+    </StyledInfobarRoot>
   );
 }
 
-/*********/
-/* Blank */
-/*********/
+const StyledInfobarItem = styled('div')(({theme}) => ({
+  flex: '0 0 auto',
+  padding: '0 5px',
+  backgroundColor: theme.palette.highEmphasis,
+  color: theme.palette.onHighEmphasis
+}));
 
-export function Blank({id}) {
+export function InfobarItem({children}) {
   return (
-    <div className="cm-outer-container">
-      <div className="cm-inner-container">
-        <div id={id}>
-        </div>
-      </div>
-    </div>
+    <StyledInfobarItem>
+      {children}
+    </StyledInfobarItem>
   );
 }
 
-/**********/
-/* IFrame */
-/**********/
+/*************/
+/* Statusbar */
+/*************/
 
-export function IFrame({id, src}) {
+const StyledStatusbarRoot = styled('div')(({theme, selected}) => ({
+  padding: '3px 5px',
+  backgroundColor: selected ? theme.palette.highEmphasis : theme.palette.lowEmphasis,
+  color: selected ? theme.palette.onHighEmphasis : theme.palette.onLowEmphasis
+}));
+
+export function Statusbar({selected, children}) {
   return (
-    <div className="cm-outer-container">
-      <div className="cm-inner-container">
-        <iframe id={id}
-                src={src}>
-        </iframe>
-      </div>
-    </div>
+    <StyledStatusbarRoot selected={selected}>
+      {children}
+    </StyledStatusbarRoot>
+  );
+}
+
+/**************/
+/* HTMLViewer */
+/**************/
+
+export function HTMLViewer({state, window}) {
+  const currentState = useEffectEvent(() => state);
+  const currentWindow = useEffectEvent(() => window);
+  useEffect(() => {
+    let ignore = false;
+    let urls = [];
+    function loadIframe() {
+      const state = currentState();
+      const window = currentWindow();
+      const buffer = state.buffers.get(window.bufferId);
+      buffer
+        .htmlContents(state, window.id)
+        .then(urls => {
+          if (!ignore) {
+            iframeRef.current.src = urls[0] + '#scrollintoview';
+          } else {
+            urls.map(URL.revokeObjectURL);
+          }
+        });
+    }
+    loadIframe();
+    return () => {
+      ignore = true;
+      urls.map(URL.revokeObjectURL);
+    };
+  }, []);
+  const colorScheme = state.colorScheme;
+  useEffect(() => {
+    const html = iframeRef.current.contentDocument.getElementsByTagName('html')[0];
+    html.className = colorScheme;
+  }, [colorScheme]);
+  const fontSize = state.fontSize;
+  useEffect(() => {
+    const html = iframeRef.current.contentDocument.getElementsByTagName('html')[0];
+    html.style.fontSize = fontSize;
+  }, [fontSize]);
+  const iframeRef = useRef();
+  return (
+    <Box
+      ref={iframeRef}
+      component="iframe"
+      id={'window' + window.id}
+      sx={{
+        border: 'none',
+        width: '100%',
+        height: '100%'
+      }}
+    />
   );
 }
